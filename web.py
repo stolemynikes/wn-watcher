@@ -574,8 +574,9 @@ def api_signature_delete():
 
 
 @app.get("/api/accounts")
-def api_accounts():
-    _pull_accounts()
+def api_accounts(nopull: int = 0):
+    if not nopull:
+        _pull_accounts()
     cfg = load_config()
     accs = chrome.accounts(cfg)
     active = int(cfg.get("active_account", 0))
@@ -680,8 +681,13 @@ def merge_accounts(accs: list, incoming: list) -> tuple[list, int]:
         if user and (mine.get("username") or "") != user:
             mine["username"] = user
             changed += 1
-        if (mine.get("label") or "") != label and not any(
-                (a.get("label") or "").lower() == label.lower() for a in accs if a is not mine):
+        # A label only replaces a default one ("Account 1"), so two machines
+        # never trade names back and forth.
+        default = r"Account \d+"
+        taken = any((a.get("label") or "").lower() == label.lower()
+                    for a in accs if a is not mine)
+        if (re.fullmatch(default, mine.get("label") or "")
+                and not re.fullmatch(default, label) and not taken):
             mine["label"] = label
             changed += 1
     return accs, changed
@@ -731,7 +737,7 @@ def _pull_accounts() -> None:
         return
     _last_pull[0] = time.time()
     try:
-        theirs = _remote(url, "/api/accounts", timeout=5).get("accounts") or []
+        theirs = _remote(url, "/api/accounts?nopull=1", timeout=5).get("accounts") or []
     except Exception:
         return
     api_accounts_sync(AccountsSyncReq(accounts=theirs))

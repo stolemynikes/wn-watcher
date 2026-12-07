@@ -1028,3 +1028,9 @@ class MergeAccountsTest(unittest.TestCase):
         self.assertEqual(changed, 2)
         again, changed2 = web.merge_accounts(out, mac)
         self.assertEqual((again, changed2), (out, 0))
+
+    def test_a_real_label_is_never_overwritten_by_a_default_one(self):
+        import web
+        mac = [{"label": "GB", "profile": "chrome-profile-gb", "username": "pokpe"}]
+        out, changed = web.merge_accounts(mac, [{"label": "Account 1", "username": "pokpe"}])
+        self.assertEqual((out, changed), (mac, 0))
