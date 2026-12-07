@@ -1996,6 +1996,14 @@ def cmd_watch(cfg: dict, sel: dict) -> None:
                 pass      # already gone; nothing here is worth a traceback
 
 
+def is_whatnot_gift_card(reading: dict) -> bool:
+    """A Whatnot gift card giveaway ("€5 Whatnot Gift Card #40"), as opposed
+    to a seller giving away a physical card or a pack."""
+    if (reading.get("ws_giveaway") or {}).get("giftCardAmount"):
+        return True
+    return bool(re.search(r"whatnot\s+gift\s*card", reading.get("prize") or "", re.I))
+
+
 def describe_giveaway_type(ws_giveaway: dict | None) -> str:
     """A short label for who can enter, learned from the socket rather than
     guessed — 'Followers only', 'Buyers only' — empty if the giveaway is open
@@ -2041,6 +2049,12 @@ def announce_giveaway(notifier, url: str, reading: dict,
         log(f"not eligible only because you don't follow {seller or 'the host'}, "
             f"announcing anyway — {prize or 'giveaway'} — {url}")
         type_label = " · ".join(x for x in (type_label, "not followed yet") if x)
+    elif eligible is False and is_whatnot_gift_card(reading):
+        # Whatnot's own gift cards say "Not eligible" on the website for every
+        # account, also while following, yet the app lets you in (2026-12-07,
+        # frikandeal). The website's verdict means nothing here: the bot tries.
+        log(f"gift card: the website says not eligible, the app may not, announcing — "
+            f"{prize or 'giveaway'} — {url}")
     elif eligible is False:
         log(f"not eligible, staying quiet — {prize or 'giveaway'} — {url}")
         return "not eligible"

@@ -335,8 +335,13 @@ class NotificationShape(unittest.TestCase):
         return spy.sent
 
     def test_not_eligible_stays_quiet(self):
-        self.assertEqual(self.announce({"present": True, "seller": "s", "prize": "€5 Whatnot Gift Card #3",
+        self.assertEqual(self.announce({"present": True, "seller": "s", "prize": "Charizard slab #3",
                                         "eligible": False}), [])
+
+    def test_whatnot_gift_card_is_announced_although_the_website_says_not_eligible(self):
+        sent = self.announce({"present": True, "seller": "frikandeal", "prize": "€5 Whatnot Gift Card #40",
+                              "eligible": False, "following": True, "ws_giveaway": {"onlyFollowers": True}})
+        self.assertEqual(len(sent), 1)
 
     def test_not_eligible_only_for_not_following_is_announced(self):
         sent = self.announce({"present": True, "seller": "frikandeal", "prize": "€5 Whatnot Gift Card #3",
@@ -347,7 +352,7 @@ class NotificationShape(unittest.TestCase):
         self.assertTrue(sent[0]["message"].startswith("€5 Whatnot Gift Card #3"))
 
     def test_not_eligible_while_following_stays_quiet(self):
-        self.assertEqual(self.announce({"present": True, "seller": "s", "prize": "£5 Whatnot Gift Card #3",
+        self.assertEqual(self.announce({"present": True, "seller": "s", "prize": "FREE BOOSTER PACK #3",
                                         "eligible": False, "following": True,
                                         "ws_giveaway": {"onlyFollowers": True}}), [])
 
