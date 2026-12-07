@@ -361,7 +361,7 @@ function model(){
     const age=(now-g.push)/1000;
     g.left=300-age;
     const okAtt=g.attempts.find(a=>a.outcome==='entered'||a.outcome==='already');
-    const policy=g.skipReason||last&&/not following|buyers only|gift card/.test(last.reason||'');
+    const policy=g.skipReason||last&&/not following|buyers only|gift card|Only Giveaway|not your country/.test(last.reason||'');
     g.status=g.won?'won':g.isCurrent?'entering':okAtt?(g.ended||g.left<=0?'entered':'entered-open'):policy?'skipped':last&&(g.ended||g.left<=0||g.attempts.length>=4)?'missed':last?'retrying':(g.ended||g.left<=0)?'not tried':'open';
     g.open=!g.ended&&g.left>0&&!g.skipReason;
     g.okAtt=okAtt;g.last=last;

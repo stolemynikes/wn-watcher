@@ -1547,7 +1547,7 @@ def cmd_watch(cfg: dict, sel: dict) -> None:
     max_live_tabs = max(0, int(cfg.get("max_live_tabs", 0)))
     # "shadow" (default), "mute" or "off" — see announce_giveaway().
     foreign_domestic_mode = str(
-        cfg.get("foreign_domestic_giveaways", "shadow")).strip().lower()
+        cfg.get("foreign_domestic_giveaways", "mute")).strip().lower()
     purchases_poll_seconds = max(15, int(cfg.get("purchases_poll_seconds", 60)))
 
     debug_port = int(cfg.get("debug_port", 9222))
@@ -2009,9 +2009,11 @@ def announce_giveaway(notifier, url: str, reading: dict,
     # the log shows it was right. "off" turns it off entirely.
     if abroad:
         if foreign_domestic_mode == "mute":
-            log(f"domestic-only from abroad ({abroad}), staying quiet — "
-                f"{prize or 'giveaway'} — {url}")
-            return "abroad"
+            log(f"domestic-only from abroad ({abroad}), skipped — "
+                f"{seller or '?'} — {prize or 'giveaway'} — {url}")
+            record_event("skipped", url=url, seller=seller, prize=prize,
+                         reason=f"domestic-only, {abroad}")
+            return "country"
         if foreign_domestic_mode != "off":
             log(f"WOULD HAVE STAYED QUIET — domestic-only, {abroad} — "
                 f"{prize or 'giveaway'} — {url}")
