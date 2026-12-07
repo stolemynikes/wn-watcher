@@ -20,6 +20,7 @@ import json
 import os
 import platform
 import re
+import shutil
 import socket
 import subprocess
 import sys
@@ -669,54 +670,125 @@ def _remote(base: str, path: str, body: dict | None = None, timeout: float = 30)
         return json.loads(r.read() or b"{}")
 
 
+def _pc_start_watcher(panel: str, status: dict) -> list:
+    """Have the PC's panel start Chrome (if needed) and the watcher. Returns
+    the steps taken; raises if the panel call fails."""
+    steps = []
+    if not status.get("browser_up"):
+        _remote(panel, "/api/browser/start", {})
+        steps.append("Chrome started")
+        time.sleep(5)
+    if not (status.get("control") or {}).get("running"):
+        _remote(panel, "/api/start", {"force": False})
+        steps.append("watcher started")
+    else:
+        steps.append("watcher already running")
+    _pc_open_desktop(panel, steps)
+    return steps
+
+
+def _pc_open_desktop(panel: str, steps: list) -> None:
+    """Ask the PC to start the bot panel and show both panels on its screen.
+    Best effort: an older PC panel without the endpoint is skipped silently."""
+    try:
+        steps += _remote(panel, "/api/desktop/open", {}, timeout=20).get("steps", [])
+    except Exception:
+        steps.append("panels not opened")
+
+
+def _start_companion(cfg: dict) -> str:
+    """Start the giveaway bot's panel (node panel.js in companion_dir) hidden,
+    unless its port already answers."""
+    folder = str(cfg.get("companion_dir") or "")
+    port = int(cfg.get("companion_port") or 3100)
+    if not folder:
+        return ""
+    if panel_already_running(port):
+        return "bot panel already running"
+    node = shutil.which("node") or str(cfg.get("companion_node") or "node")
+    flags = getattr(subprocess, "CREATE_NO_WINDOW", 0)
+    with open(Path(folder) / "panel-out.txt", "ab") as out, \
+            open(Path(folder) / "panel-err.txt", "ab") as err:
+        subprocess.Popen([node, "panel.js"], cwd=folder, stdout=out, stderr=err,
+                         stdin=subprocess.DEVNULL, creationflags=flags)
+    for _ in range(20):
+        time.sleep(0.5)
+        if panel_already_running(port):
+            return "bot panel started"
+    return "bot panel did not come up"
+
+
+@app.post("/api/desktop/open")
+def api_desktop_open():
+    """On the machine this panel runs on: start the bot panel if configured,
+    then open both panels as windows on its screen."""
+    cfg = load_config()
+    steps = []
+    companion = _start_companion(cfg)
+    if companion:
+        steps.append(companion)
+    open_panel(f"http://127.0.0.1:{PANEL_PORT}")
+    if companion and "not" not in companion:
+        open_panel(f"http://127.0.0.1:{int(cfg.get('companion_port') or 3100)}")
+    steps.append("panels opened")
+    return {"steps": steps}
+
+
+def _pc_panel_status(panel: str):
+    try:
+        return _remote(panel, "/api/status", timeout=5)
+    except Exception:
+        return None
+
+
+def _pc_go_background(panel: str) -> None:
+    """After a wake: wait for the PC's own panel (not just the PC — SSH answers
+    long before Windows has signed in and the panel runs; a cold boot from
+    fully off took ~1 min on 2026-12-02), then start the watcher, and push the
+    outcome since the Shortcut that asked has long returned."""
+    import notify
+    status, deadline = None, time.time() + 240
+    while time.time() < deadline and status is None:
+        time.sleep(3)
+        status = _pc_panel_status(panel)
+    try:
+        if status is None:
+            msg, ok = "PC did not come up within 4 minutes", False
+        else:
+            time.sleep(3)  # panel just came up: let Chrome/Tailscale settle
+            msg, ok = " · ".join(["PC on"] + _pc_start_watcher(panel, _pc_panel_status(panel) or status)), True
+    except Exception as exc:
+        msg, ok = f"PC on, but starting failed ({exc.__class__.__name__})", False
+    try:
+        notify.make_notifier(load_config()).send(
+            ("✅ " if ok else "⚠️ ") + "PC " + ("ready" if ok else "problem"), msg,
+            panel or "https://www.whatnot.com", priority="high", group="pc")
+    except Exception:
+        pass
+
+
 @app.post("/api/pc/go")
 def api_pc_go():
-    """One tap from a phone: wake the PC, then have its own panel start Chrome
-    and the watcher. Blocks until done (about a minute at worst) so a Shortcut
-    can show the outcome as its result."""
+    """One tap from a phone: wake the PC and have its own panel start Chrome
+    and the watcher. If the PC is already up this is done right away and the
+    outcome returned. If it has to wake, this returns at once ("waking") and
+    the rest happens in the background with a push when done — a cold boot
+    takes longer than a Shortcut waits (it timed out on 2026-12-02)."""
     cfg = load_config()
     _, host, _ = _wake_target(cfg)
     panel = str(cfg.get("wake_panel") or "")
-    steps = []
-    if _host_up(host):
-        steps.append("PC was on")
-    else:
-        api_wake()
-        deadline = time.time() + 60
-        while time.time() < deadline and not _host_up(host):
-            time.sleep(2)
-        if not _host_up(host):
-            return {"message": "PC did not wake up",
-                    "ok": False}
-        steps.append("PC on")
-    if not panel:
-        return {"message": " · ".join(steps),
-                "ok": True}
-    # Right after waking, the PC's panel and Chrome need a moment to come back.
-    status, deadline = None, time.time() + 30
-    while time.time() < deadline:
+    status = _pc_panel_status(panel) if panel else None
+    if status is not None:
         try:
-            status = _remote(panel, "/api/status", timeout=5)
-            break
-        except Exception:
-            time.sleep(2)
-    if status is None:
-        return {"message": " · ".join(steps + ["panel not answering"]),
-                "ok": False}
-    try:
-        if not status.get("browser_up"):
-            _remote(panel, "/api/browser/start", {})
-            steps.append("Chrome started")
-            time.sleep(5)
-        if not (status.get("control") or {}).get("running"):
-            _remote(panel, "/api/start", {"force": False})
-            steps.append("watcher started")
-        else:
-            steps.append("watcher already running")
-    except Exception as exc:
-        steps.append("starting failed")
-        return {"message": " · ".join(steps), "detail": str(exc), "ok": False}
-    return {"message": " · ".join(steps), "ok": True}
+            return {"message": " · ".join(["PC was on"] + _pc_start_watcher(panel, status)), "ok": True}
+        except Exception as exc:
+            return {"message": "PC on · starting failed", "detail": str(exc), "ok": False}
+    if not _host_up(host):
+        api_wake()
+    if not panel:
+        return {"message": "PC waking up", "ok": True}
+    threading.Thread(target=_pc_go_background, args=(panel,), daemon=True).start()
+    return {"message": "PC waking up · push follows when the watcher runs", "ok": True}
 
 def _hint(secret: str) -> str:
     secret = str(secret or "")
@@ -1074,6 +1146,9 @@ def http_error(_request, exc: HTTPException):
 # --- serving ----------------------------------------------------------------
 
 
+PANEL_PORT = 8766
+
+
 def open_panel(url: str, app_window: bool = True) -> None:
     """Its own window, not a tab in the browser being watched.
 
@@ -1170,6 +1245,8 @@ def main() -> None:
     host = args.host or str(load_config().get("panel_host") or "127.0.0.1")
     global SERVE_HOST
     SERVE_HOST = host
+    global PANEL_PORT
+    PANEL_PORT = args.port
     url = f"http://127.0.0.1:{args.port}"
 
     if panel_already_running(args.port):
