@@ -26,6 +26,7 @@ import subprocess
 import sys
 import threading
 import time
+from datetime import datetime
 import webbrowser
 from pathlib import Path
 
@@ -202,6 +203,69 @@ def api_status():
     return {"control": st, "alerts_configured": alerts, "machine": MACHINE,
             "browser_port": int(cfg.get("debug_port", 9222)),
             "browser_up": chrome.port_open(int(cfg.get("debug_port", 9222)))}
+
+
+@app.get("/control")
+def control_page():
+    """The combined panel: bot + watcher on one screen (the old panels stay)."""
+    return FileResponse(STATIC / "control.html", headers={"Cache-Control": "no-store"})
+
+
+@app.get("/api/feed")
+def api_feed():
+    """Everything the combined panel's Live tab needs from the watcher, in one
+    call: today's events (pushes, endings, wins), the live tabs and status."""
+    cfg = load_config()
+    today = datetime.now().strftime("%Y-%m-%d")
+    events = []
+    try:
+        lines = watch.EVENTS_PATH.read_text(encoding="utf-8").splitlines()
+    except OSError:
+        lines = []
+    for line in reversed(lines):
+        try:
+            ev = json.loads(line)
+        except ValueError:
+            continue
+        day = str(ev.get("at", ""))[:10]
+        if day < today:
+            break
+        if day == today:
+            events.append(ev)
+    events.reverse()
+    snap = published_tabs()
+    live = []
+    for t in (snap or {}).get("tabs", []):
+        if t.get("kind") != "live":
+            continue
+        r = t.get("reading") or {}
+        live.append({"url": t.get("url"), "title": t.get("title"),
+                     "giveaway": bool(r.get("present")), "prize": r.get("prize") or "",
+                     "seller": r.get("seller") or ""})
+    st = control.status(log_lines=0)
+    return {"today": today, "events": events, "live": live,
+            "watcher": {"running": st.get("running"), "uptime": st.get("uptime_seconds")},
+            "browser_up": chrome.port_open(int(cfg.get("debug_port", 9222))),
+            "machine": MACHINE, "peer": cfg.get("peer_panel") or None}
+
+
+@app.api_route("/api/bot/{path:path}", methods=["GET", "POST"])
+async def api_bot(path: str, request: Request):
+    """Pass-through to the giveaway bot's panel on this machine, so the combined
+    panel needs one address (and one Tailscale port) for both."""
+    import urllib.request
+    import urllib.error
+    port = int(load_config().get("companion_port") or 3100)
+    body = await request.body() if request.method == "POST" else None
+    req = urllib.request.Request(f"http://127.0.0.1:{port}/api/{path}", data=body if body else (b"" if request.method == "POST" else None),
+                                 headers={"Content-Type": "application/json"}, method=request.method)
+    try:
+        with urllib.request.urlopen(req, timeout=15) as r:
+            return Response(r.read(), media_type=r.headers.get("Content-Type") or "application/json", status_code=r.status, headers={"Cache-Control": r.headers.get("Cache-Control") or "no-store"})
+    except urllib.error.HTTPError as e:
+        return Response(e.read(), media_type="application/json", status_code=e.code)
+    except OSError:
+        return JSONResponse({"error": "bot panel not reachable"}, status_code=502)
 
 
 @app.get("/api/tabs")

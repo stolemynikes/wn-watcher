@@ -170,6 +170,26 @@ def publish_orders(orders: list) -> None:
         pass
 
 
+EVENTS_PATH = PROJECT_DIR / "events.jsonl"
+
+
+def record_event(kind: str, **fields) -> None:
+    """One JSON line per thing the control panel shows (giveaway pushed, giveaway
+    or stream ended, win, seen in the draw). The text log has times without a
+    date and changes wording; this is the stable record. Trimmed to its newest
+    half once it passes 4 MB."""
+    try:
+        line = json.dumps({"at": datetime.now().astimezone().isoformat(timespec="seconds"),
+                           "kind": kind, **fields}, ensure_ascii=False)
+        with open(EVENTS_PATH, "a", encoding="utf-8") as f:
+            f.write(line + "\n")
+        if EVENTS_PATH.stat().st_size > 4_000_000:
+            keep = EVENTS_PATH.read_text(encoding="utf-8").splitlines()[-5000:]
+            _atomic_write(EVENTS_PATH, "\n".join(keep) + "\n")
+    except OSError:
+        pass
+
+
 def save_state(state: dict) -> None:
     _atomic_write(STATE_PATH, json.dumps(state, indent=2))
 
@@ -1619,6 +1639,8 @@ def cmd_watch(cfg: dict, sel: dict) -> None:
                 if stream_ended(ws_state, url):
                     log(f"stream ended — {info.get('title') or url}"
                         f"{' — closing the tab' if close_ended else ''}")
+                    record_event("stream_ended", url=url, title=info.get("title") or "",
+                                 closed=bool(close_ended))
                     live_urls.discard(url)
                     if close_ended:
                         try:
@@ -1710,6 +1732,8 @@ def cmd_watch(cfg: dict, sel: dict) -> None:
                         and my_username in ws_winner["entrants"]):
                     log(f"confirmed in the draw ({len(ws_winner['entrants'])} "
                         f"entries) — {ws_winner.get('prize') or 'giveaway'} — {url}")
+                    record_event("in_draw", url=url, entries=len(ws_winner["entrants"]),
+                                 prize=ws_winner.get("prize") or "")
 
                 # Same drawn giveaway, counted for the shadowban ratio. Runs
                 # only when you won nothing yourself (a win is not a miss),
@@ -1739,6 +1763,7 @@ def cmd_watch(cfg: dict, sel: dict) -> None:
                                       foreign_domestic_mode)
                 elif event == "ended":
                     log(f"giveaway ended — {url}")
+                    record_event("giveaway_ended", url=url)
 
             # Cap the number of live streams open at once. A wall of live
             # video tabs is what drives Chrome's RAM up until its debug port
@@ -1908,6 +1933,8 @@ def announce_giveaway(notifier, url: str, reading: dict,
 
     log(f"GIVEAWAY — {seller or '?'} — {prize or '(title not on screen)'}"
         f"{' — ' + type_label if type_label else ''} — {url}")
+    record_event("giveaway", url=url, seller=seller or "", prize=prize or "",
+                 label=type_label or "")
     try:
         notifier.send(title, body, url, priority="max", group="giveaways")
     except Exception as exc:
@@ -2060,6 +2087,7 @@ def announce_win_from_stream(notifier, url: str, seller: str, state: dict) -> No
     # drawn. Put first in the body, so the giveaway bot can log what was won.
     prize = (state.get("recent_giveaways", {}).get(url) or {}).get("prize") or ""
     log(f"WON — {seller or url}{' — ' + prize if prize else ''} (seen in the stream)")
+    record_event("won", url=url, seller=seller or "", prize=prize)
     state.setdefault("stream_wins", {})[url] = time.time()
     try:
         notifier.send("🏆 You won" + (f" — {seller}" if seller else "") + "! 🏆",

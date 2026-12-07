@@ -19,6 +19,10 @@ sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 
 import watch
 
+# Tests must not write the real control-panel event log.
+import tempfile as _tempfile
+watch.EVENTS_PATH = pathlib.Path(_tempfile.mkdtemp()) / "events.jsonl"
+
 SELECTORS = json.loads(
     (pathlib.Path(__file__).with_name("selectors.json")).read_text(encoding="utf-8"))
 
