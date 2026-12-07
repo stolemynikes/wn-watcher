@@ -285,6 +285,10 @@ input:focus,select:focus,textarea:focus{outline:none;border-color:var(--accent);
 .selm{grid-column:1/-1;font-size:12px;min-height:0}.selm.hit{color:var(--ok)}
 .qr{background:#fff;padding:9px;border-radius:12px;line-height:0}.qr img{width:132px;height:132px;display:block}
 .list .btn.sp{margin-left:auto}
+.ga{grid-template-columns:minmax(120px,1fr) minmax(270px,1.3fr) 76px}
+@container (max-width:600px){.ga{grid-template-columns:minmax(0,1fr) 64px}}
+.gx a{color:var(--accent)}
+.ga .why{grid-column:1/-1}
 .note{display:flex;gap:10px;align-items:center;border-radius:12px;padding:10px 12px;margin-bottom:10px;font-size:13px;line-height:1.5;border:1px solid var(--hair)}
 .note .ic{flex:none;width:18px;height:18px}.note span{flex:1}
 .note.ok{border-color:rgba(74,222,128,.35);background:rgba(74,222,128,.07)}.note.ok .ic{color:var(--ok)}
@@ -342,6 +346,7 @@ function model(){
   const get=(stream,num,seed)=>{const k=stream+num;if(!gs.has(k)){gs.set(k,{key:k,stream,num,attempts:[],...seed});order.push(k)}return gs.get(k)};
   for(const e of (W?.events||[])){
     const sid=streamId(e.url);
+    if(e.kind==='skipped'){const g=get(sid,numOf(e.prize),{});Object.assign(g,{seller:e.seller,prize:clean(e.prize)||g.prize,push:new Date(e.at),url:e.url,skipReason:e.reason})}
     if(e.kind==='giveaway'){const g=get(sid,numOf(e.prize),{});Object.assign(g,{seller:e.seller,prize:clean(e.prize)||g.prize,push:new Date(e.at),url:e.url,label:e.label})}
     if(e.kind==='giveaway_ended'){const c=[...gs.values()].filter(g=>g.stream===sid&&g.push&&g.push<=new Date(e.at)&&!g.ended).pop();if(c)c.ended=new Date(e.at)}
     if(e.kind==='won'){const c=[...gs.values()].filter(g=>g.stream===sid&&g.push&&g.push<=new Date(e.at)).pop();if(c)c.won=true}
@@ -356,9 +361,9 @@ function model(){
     const age=(now-g.push)/1000;
     g.left=300-age;
     const okAtt=g.attempts.find(a=>a.outcome==='entered'||a.outcome==='already');
-    const policy=last&&/not following|buyers only|gift card/.test(last.reason||'');
+    const policy=g.skipReason||last&&/not following|buyers only|gift card/.test(last.reason||'');
     g.status=g.won?'won':g.isCurrent?'entering':okAtt?(g.ended||g.left<=0?'entered':'entered-open'):policy?'skipped':last&&(g.ended||g.left<=0||g.attempts.length>=4)?'missed':last?'retrying':(g.ended||g.left<=0)?'not tried':'open';
-    g.open=!g.ended&&g.left>0;
+    g.open=!g.ended&&g.left>0&&!g.skipReason;
     g.okAtt=okAtt;g.last=last;
   }
   return order.map(k=>gs.get(k)).sort((a,b)=>b.push-a.push);
@@ -387,9 +392,10 @@ function detail(g){
   if(shots.length)h+=`<div class="shots">${shots.map(s=>{const f=s.file.split(/[\\/]/).pop();return`<a class="shot" href="/api/bot/debug/${encodeURIComponent(f)}" target="_blank" rel="noopener"><img class="scr" loading="lazy" src="/api/bot/debug/${encodeURIComponent(f)}" alt=""><span>${esc(s.tag)}</span></a>`}).join('')}</div>`;
   if(g.inDraw)h+=`<div class="m" style="margin-top:6px">Seen in the draw · ${g.inDraw} entries</div>`;
   if(!h)h=`<div class="m">${g.attempts.length?'No step timings.':'The bot did not try this one.'}</div>`;
+  h=`<div class="m" style="margin-bottom:6px">Pushed ${hms(g.push)}${g.url?` · <a href="${esc(g.url)}" target="_blank" rel="noopener">stream</a>`:''}</div>`+h;
   return`<div class="gx"><div>${h}</div></div>`;
 }
-function whyOf(g){const a=g.last;if(!a||g.okAtt||!a.reason)return'';return`<div class="why ${g.status==='skipped'?'mut':'bad'}">${esc(a.reason.replace(/^skipped: |^unconfirmed: |^error: /,''))}</div>`}
+function whyOf(g){if(g.skipReason)return`<div class="why mut">${esc(g.skipReason)} · not your country, tab closed</div>`;const a=g.last;if(!a||g.okAtt||!a.reason)return'';return`<div class="why ${g.status==='skipped'?'mut':'bad'}">${esc(a.reason.replace(/^skipped: |^unconfirmed: |^error: /,''))}</div>`}
 
 /* ---------- views ---------- */
 const V={};
@@ -445,7 +451,7 @@ function timeline(G){
   const filt=`<div class="filters">${[['all','All'],['open','Open'],['entered','Entered'],['won','Won'],['missed','Missed'],['skipped','Skipped']].map(([k,l])=>`<button data-filter="${k}" class="${(U.filter||'all')==k?'on':''}">${l} ${cnt[k]}</button>`).join('')}</div>`;
   const pass=g=>{const f=U.filter||'all';return f=='all'||(f=='open'&&g.open)||(f=='entered'&&g.okAtt)||(f=='won'&&g.won)||(f=='missed'&&g.status==='missed')||(f=='skipped'&&g.status==='skipped')};
   const Gf=G.filter(pass);
-  const row=(g,i,extra='')=>`<div class="ga ${rowCls(g)} ${U.open.has(g.key)?'ex':''} ${seenRows.has(g.key)?'':'fresh'}" data-x="${esc(g.key)}" style="--i:${Math.min(i,12)}"><span class="t">${hms(g.push)}</span><div><div class="n">${esc(g.seller||'?')}</div><div class="${g.status==='skipped'?'m':'prize'}">${esc(g.prize||g.num)}</div>${extra}</div>${life(lifeOf(g))}${rightOf(g)}${whyOf(g)}${detail(g)}</div>`;
+  const row=(g,i,extra='')=>`<div class="ga ${rowCls(g)} ${U.open.has(g.key)?'ex':''} ${seenRows.has(g.key)?'':'fresh'}" data-x="${esc(g.key)}" style="--i:${Math.min(i,12)}"><div><div class="n">${esc(g.seller||'?')}</div><div class="${g.status==='skipped'?'m':'prize'}">${esc(g.prize||g.num)}</div>${extra}</div>${life(lifeOf(g))}${rightOf(g)}${whyOf(g)}${detail(g)}</div>`;
   if(!U.group){const open=Gf.filter(g=>g.open),done=Gf.filter(g=>!g.open);const lim=U.more?done.length:20;
     return`<div class="card"><div class="h">Giveaways ${tog}</div>${filt}${open.length?`<div class="sub">Open now</div>${open.map(row).join('')}`:''}<div class="sub">Earlier${done.length>20?' · latest 20':''}</div>${done.slice(0,lim).map(row).join('')}${done.length>20?`<button class="more" data-more>${U.more?'Show less':`Load more (${done.length-20} older)`}</button>`:''}</div>`}
   const by=new Map();for(const g of Gf){if(!by.has(g.seller))by.set(g.seller,[]);by.get(g.seller).push(g)}

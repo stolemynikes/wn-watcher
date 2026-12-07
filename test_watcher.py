@@ -1034,3 +1034,26 @@ class MergeAccountsTest(unittest.TestCase):
         mac = [{"label": "GB", "profile": "chrome-profile-gb", "username": "pokpe"}]
         out, changed = web.merge_accounts(mac, [{"label": "Account 1", "username": "pokpe"}])
         self.assertEqual((out, changed), (mac, 0))
+
+
+class CountryOnlyTest(unittest.TestCase):
+    def test_titles(self):
+        b = watch.country_blocks_me
+        self.assertEqual(b("FREE PACK DE ONLY #3", "NL"), "DE only")
+        self.assertEqual(b("UK only giveaway!!", "NL"), "GB only")
+        self.assertEqual(b("UK only giveaway!!", "GB"), "")
+        self.assertEqual(b("Booster 🇩🇪 only", "NL"), "DE only")
+        self.assertEqual(b("only for Germany - pack", "NL"), "DE only")
+        self.assertEqual(b("EU only slab", "NL"), "")
+        self.assertEqual(b("EU only slab", "GB"), "EU only")
+        self.assertEqual(b("UK residents only", "NL"), "GB only")
+        self.assertEqual(b("US ONLY", ""), "")           # own country unknown: announce
+        for fine in ("Followers only GA", "one per person only", "Free pack #12",
+                     "Prismatic Evolutions ETB", "Buyers only pack", "AT LEAST 1 hit only",
+                     "it only takes a follow", "Pokemon de luxe only today"):
+            self.assertEqual(b(fine, "NL"), "", fine)
+
+    def test_account_country_from_label(self):
+        self.assertEqual(watch.account_country({"accounts": [{"label": "GB"}]}), "GB")
+        self.assertEqual(watch.account_country({"accounts": [{"label": "Main"}]}), "")
+        self.assertEqual(watch.account_country({"accounts": [{"label": "Main", "country": "nl"}]}), "NL")

@@ -1421,6 +1421,84 @@ def record_draw_for_shadowban(state: dict, reading: dict, ws_winner: dict,
     return None
 
 
+# "DE only", "UK ONLY", "only for Germany", "🇩🇪 only": a giveaway its seller
+# limits to one country (or the EU) in the title itself. Only the codes and
+# names below count, so "followers only" or "one per person only" never match.
+COUNTRY_WORDS = {
+    "GB": ["uk", "gb", "united kingdom", "great britain", "britain", "england", "🇬🇧"],
+    "DE": ["de", "germany", "deutschland", "ger", "🇩🇪"],
+    "NL": ["nl", "netherlands", "holland", "nederland", "🇳🇱"],
+    "BE": ["be", "belgium", "belgie", "belgië", "🇧🇪"],
+    "FR": ["fr", "france", "🇫🇷"],
+    "ES": ["es", "spain", "españa", "🇪🇸"],
+    "IT": ["it", "italy", "italia", "🇮🇹"],
+    "AT": ["at", "austria", "österreich", "🇦🇹"],
+    "IE": ["ie", "ireland", "🇮🇪"],
+    "US": ["us", "usa", "united states", "america", "🇺🇸"],
+    "CA": ["ca", "canada", "🇨🇦"],
+    "AU": ["au", "australia", "🇦🇺"],
+    "EU": ["eu", "europe", "european", "🇪🇺"],
+}
+EU_COUNTRIES = {"DE", "NL", "BE", "FR", "ES", "IT", "AT", "IE", "PT", "PL", "DK",
+                "SE", "FI", "LU", "GR", "CZ", "HU", "RO", "BG", "HR", "SK", "SI",
+                "LT", "LV", "EE", "CY", "MT"}
+
+
+def _country_pattern() -> re.Pattern:
+    words = sorted({w for ws in COUNTRY_WORDS.values() for w in ws}, key=len, reverse=True)
+    alt = "|".join(re.escape(w) for w in words)
+    # "<country> [residents|shipping|…] only" or "only [for|in] <country>"
+    return re.compile(rf"(?<![\w])({alt})(?![\w])(?:\s+(?:residents?|shipping|buyers?|members?|people|peeps|"
+                      rf"addresses?|based))?\s*[-–:]?\s*only\b"
+                      rf"|\bonly\s+(?:for\s+|in\s+|to\s+)?(?:the\s+)?({alt})(?![\w])",
+                      re.IGNORECASE)
+
+
+COUNTRY_ONLY_RE = _country_pattern()
+
+
+def country_only(prize: str) -> set:
+    """The countries a title restricts the giveaway to; empty if it doesn't."""
+    found = set()
+    for m in COUNTRY_ONLY_RE.finditer(prize or ""):
+        raw = m.group(1) or m.group(2) or ""
+        word = raw.lower()
+        # Two-letter codes that are also words ("it only takes…", "us only")
+        # count only when written in capitals.
+        if (raw.isascii() and len(word) <= 3 and word not in ("uk", "gb", "eu", "usa")
+                and not raw.isupper()):
+            continue
+        for code, words in COUNTRY_WORDS.items():
+            if word in words:
+                found.add(code)
+    return found
+
+
+def country_blocks_me(prize: str, my_country: str) -> str:
+    """"DE only" when the title limits the giveaway to countries that are not
+    mine; empty when it doesn't, or when my own country is unknown (then it
+    is announced: a missed giveaway costs more than a spare push)."""
+    only = country_only(prize)
+    mine = (my_country or "").upper()
+    if mine == "UK":
+        mine = "GB"
+    if not only or not mine:
+        return ""
+    if mine in only or ("EU" in only and mine in EU_COUNTRIES):
+        return ""
+    return " / ".join(sorted(only)) + " only"
+
+
+def account_country(cfg: dict) -> str:
+    """The active account's country: its `country` field, else its label when
+    that is a country code (the accounts are called NL and GB)."""
+    acc = chrome.active_account(cfg)
+    code = str(acc.get("country") or acc.get("label") or "").strip().upper()
+    if code == "UK":
+        code = "GB"
+    return code if re.fullmatch(r"[A-Z]{2}", code) else ""
+
+
 def foreign_domestic(reading: dict) -> str:
     """"Ships from Germany"-ish, when this giveaway is domestic-only AND the
     seller is abroad — i.e. the case you cannot enter. Empty string whenever
@@ -1458,6 +1536,10 @@ def cmd_watch(cfg: dict, sel: dict) -> None:
     # this is the one thing here that touches a tab you opened — but the socket
     # says ENDED cleanly, so it only ever closes a stream that is genuinely over.
     close_ended = bool(cfg.get("close_ended_streams", False))
+    # "DE only" and the like in the title, for a country that isn't this
+    # account's: skip it and close the tab. On unless set to false.
+    skip_country_only = cfg.get("skip_country_only", True) is not False
+    my_country = account_country(cfg)
     # Raids and stray double-opens leave several tabs on one stream; keep one,
     # close the rest. Off by default (it touches your tabs), like close_ended.
     close_duplicates = bool(cfg.get("close_duplicate_tabs", False))
@@ -1758,9 +1840,19 @@ def cmd_watch(cfg: dict, sel: dict) -> None:
                 tracker = trackers.setdefault(url, TabTracker(confirm))
                 event = tracker.update(reading, signature(url, reading))
                 if event == "started":
-                    announce_giveaway(notifier, url, reading,
-                                      state["recent_giveaways"],
-                                      foreign_domestic_mode)
+                    outcome = announce_giveaway(notifier, url, reading,
+                                                state["recent_giveaways"],
+                                                foreign_domestic_mode,
+                                                my_country if skip_country_only else "")
+                    if outcome == "country":
+                        log(f"closing the tab — {url}")
+                        live_urls.discard(url)
+                        live_pages[:] = [lp for lp in live_pages if lp[0] != url]
+                        try:
+                            page.close()
+                        except Exception:
+                            pass
+                        continue
                 elif event == "ended":
                     log(f"giveaway ended — {url}")
                     record_event("giveaway_ended", url=url)
@@ -1881,7 +1973,8 @@ def describe_giveaway_type(ws_giveaway: dict | None) -> str:
 
 def announce_giveaway(notifier, url: str, reading: dict,
                       remember: dict | None = None,
-                      foreign_domestic_mode: str = "shadow") -> None:
+                      foreign_domestic_mode: str = "shadow",
+                      my_country: str = "") -> str:
     """Push in the shape the old radar used, which reads well on a lock screen:
     who it is on the title line, what it is underneath, then what to do.
 
@@ -1899,7 +1992,14 @@ def announce_giveaway(notifier, url: str, reading: dict,
     # costs nothing.
     if eligible is False:
         log(f"not eligible, staying quiet — {prize or 'giveaway'} — {url}")
-        return
+        return "not eligible"
+
+    # The title itself says which country may enter ("DE only"), and mine is
+    # not one of them: no push, so the bot doesn't try. The caller closes the tab.
+    if blocked := country_blocks_me(prize, my_country):
+        log(f"{blocked}, skipped (you are {my_country}) — {seller or '?'} — {prize} — {url}")
+        record_event("skipped", url=url, seller=seller, prize=prize, reason=blocked)
+        return "country"
 
     # Domestic-only from a seller abroad: Whatnot restricts entry to the
     # seller's own country, so this one cannot be entered at all. Unlike
@@ -1911,7 +2011,7 @@ def announce_giveaway(notifier, url: str, reading: dict,
         if foreign_domestic_mode == "mute":
             log(f"domestic-only from abroad ({abroad}), staying quiet — "
                 f"{prize or 'giveaway'} — {url}")
-            return
+            return "abroad"
         if foreign_domestic_mode != "off":
             log(f"WOULD HAVE STAYED QUIET — domestic-only, {abroad} — "
                 f"{prize or 'giveaway'} — {url}")
