@@ -1013,3 +1013,18 @@ class SelectorsFile(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)
+
+
+class MergeAccountsTest(unittest.TestCase):
+    def test_pc_gets_mac_accounts_without_losing_its_login(self):
+        import web
+        pc = [{"label": "Account 1", "profile": "chrome-profile", "username": "pokpe"}]
+        mac = [{"label": "NL", "username": "newds"}, {"label": "GB", "username": "pokpe"}]
+        out, changed = web.merge_accounts(pc, mac)
+        self.assertEqual(out[0], {"label": "GB", "profile": "chrome-profile", "username": "pokpe"})
+        self.assertEqual(out[1]["label"], "NL")
+        self.assertEqual(out[1]["username"], "newds")
+        self.assertTrue(out[1]["profile"].startswith("chrome-profile-nl"))
+        self.assertEqual(changed, 2)
+        again, changed2 = web.merge_accounts(out, mac)
+        self.assertEqual((again, changed2), (out, 0))

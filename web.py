@@ -575,6 +575,7 @@ def api_signature_delete():
 
 @app.get("/api/accounts")
 def api_accounts():
+    _pull_accounts()
     cfg = load_config()
     accs = chrome.accounts(cfg)
     active = int(cfg.get("active_account", 0))
@@ -585,7 +586,8 @@ def api_accounts():
         "browser_up": chrome.port_open(int(cfg.get("debug_port", 9222))),
         "accounts": [{"label": a.get("label") or f"Account {i+1}",
                       "username": a.get("username") or "",
-                      "profile": a.get("profile") or ""}
+                      "profile": a.get("profile") or "",
+                      "set_up": bool(a.get("profile")) and (PROJECT_DIR / a["profile"]).exists()}
                      for i, a in enumerate(accs)],
     }
 
@@ -604,6 +606,7 @@ def api_account_username(req: AccountNameReq):
     accs[req.index]["username"] = req.username.strip().lstrip("@")
     cfg["accounts"] = accs
     save_config(cfg)
+    _share_accounts()
     return {"message": f"saved name for {accs[req.index].get('label')}",
             "restart_needed": (req.index == int(cfg.get("active_account", 0))
                                and control.read_pid() is not None)}
@@ -630,20 +633,108 @@ def api_accounts_add(req: AccountAddReq):
     if any((a.get("label") or "").strip().lower() == label.lower() for a in accs):
         raise HTTPException(400, f"there is already an account called {label}")
 
-    # A fresh folder, never one that already exists: an old profile left on
-    # disk may still be signed in to some other account.
+    accs.append({"label": label, "profile": _new_profile(label, accs),
+                 "username": req.username.strip().lstrip("@")})
+    cfg["accounts"] = accs
+    save_config(cfg)
+    _share_accounts()
+    return {"message": f"added {label} — switch to it and log in once",
+            "index": len(accs) - 1}
+
+
+def _new_profile(label: str, accs: list) -> str:
+    """A fresh profile folder, never one that already exists: an old profile
+    left on disk may still be signed in to some other account."""
     slug = re.sub(r"[^a-z0-9]+", "-", label.lower()).strip("-") or "account"
     taken = {a.get("profile") for a in accs}
     profile, n = f"chrome-profile-{slug}", 2
     while profile in taken or (PROJECT_DIR / profile).exists():
         profile, n = f"chrome-profile-{slug}-{n}", n + 1
+    return profile
 
-    accs.append({"label": label, "profile": profile,
-                 "username": req.username.strip().lstrip("@")})
-    cfg["accounts"] = accs
-    save_config(cfg)
-    return {"message": f"added {label} — switch to it and log in once",
-            "index": len(accs) - 1}
+
+# --- the account list is shared with the other machine (peer_panel) ----------
+# Only labels and usernames travel. Each machine keeps its own Chrome profiles,
+# because a login (cookies) cannot be moved between a Mac and Windows: a new
+# account still needs one login on each machine. Nothing is ever deleted by a
+# sync; matching is by username first, then by label.
+
+def merge_accounts(accs: list, incoming: list) -> tuple[list, int]:
+    accs = [dict(a) for a in accs]
+    changed = 0
+    for inc in incoming:
+        label = str(inc.get("label") or "").strip()[:24]
+        user = str(inc.get("username") or "").strip().lstrip("@")
+        if not label:
+            continue
+        mine = next((a for a in accs if user and
+                     (a.get("username") or "").lower() == user.lower()), None)
+        if mine is None:
+            mine = next((a for a in accs if (a.get("label") or "").strip().lower()
+                         == label.lower()), None)
+        if mine is None:
+            accs.append({"label": label, "profile": _new_profile(label, accs),
+                         "username": user})
+            changed += 1
+            continue
+        if user and (mine.get("username") or "") != user:
+            mine["username"] = user
+            changed += 1
+        if (mine.get("label") or "") != label and not any(
+                (a.get("label") or "").lower() == label.lower() for a in accs if a is not mine):
+            mine["label"] = label
+            changed += 1
+    return accs, changed
+
+
+class AccountsSyncReq(BaseModel):
+    accounts: list
+
+
+@app.post("/api/accounts/sync")
+def api_accounts_sync(req: AccountsSyncReq):
+    cfg = load_config()
+    accs, changed = merge_accounts(chrome.accounts(cfg), req.accounts)
+    if changed:
+        cfg["accounts"] = accs
+        save_config(cfg)
+    return {"changed": changed}
+
+
+def _peer_url():
+    peer = load_config().get("peer_panel") or {}
+    return str(peer.get("url") or "").rstrip("/")
+
+
+def _share_accounts() -> None:
+    """Push this machine's list to the other machine, in the background."""
+    if not (url := _peer_url()):
+        return
+    mine = [{"label": a.get("label"), "username": a.get("username")}
+            for a in chrome.accounts(load_config())]
+
+    def go():
+        try:
+            _remote(url, "/api/accounts/sync", {"accounts": mine}, timeout=8)
+        except Exception:
+            pass
+    threading.Thread(target=go, daemon=True).start()
+
+
+_last_pull = [0.0]
+
+
+def _pull_accounts() -> None:
+    """Take in accounts added or renamed on the other machine while this one
+    was off. At most once a minute; the push half covers the live case."""
+    if time.time() - _last_pull[0] < 60 or not (url := _peer_url()):
+        return
+    _last_pull[0] = time.time()
+    try:
+        theirs = _remote(url, "/api/accounts", timeout=5).get("accounts") or []
+    except Exception:
+        return
+    api_accounts_sync(AccountsSyncReq(accounts=theirs))
 
 
 class SwitchReq(BaseModel):
