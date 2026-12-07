@@ -285,6 +285,10 @@ input:focus,select:focus,textarea:focus{outline:none;border-color:var(--accent);
 .selm{grid-column:1/-1;font-size:12px;min-height:0}.selm.hit{color:var(--ok)}
 .qr{background:#fff;padding:9px;border-radius:12px;line-height:0}.qr img{width:132px;height:132px;display:block}
 .list .btn.sp{margin-left:auto}
+.note{display:flex;gap:10px;align-items:center;border-radius:12px;padding:10px 12px;margin-bottom:10px;font-size:13px;line-height:1.5;border:1px solid var(--hair)}
+.note .ic{flex:none;width:18px;height:18px}.note span{flex:1}
+.note.ok{border-color:rgba(74,222,128,.35);background:rgba(74,222,128,.07)}.note.ok .ic{color:var(--ok)}
+.note.warn{border-color:rgba(251,191,36,.35);background:rgba(251,191,36,.07)}.note.warn .ic{color:var(--warn)}
 </style></head><body>
 <div id="app" class="frame"><div class="p"><div class="m">Loading…</div></div></div>
 <div id="toast" role="status" aria-live="polite"></div>
@@ -494,10 +498,11 @@ async function loadOrders(){try{ORDERS=(await api('/api/orders')).orders||[]}cat
 /* ---------- accounts ---------- */
 let ACC=null;
 function accRows(){if(!ACC)return'<div class="m">Loading…</div>';
-  return`<div class="list">${ACC.accounts.map((a,i)=>{const on=i===ACC.active;const ed=U.accEdit===i;
+  const cur=ACC.accounts[ACC.active];const st=!cur?'':!ACC.browser_up?`<div class="note warn">${I.warn}<span><b>${esc(cur.label)} is active, but Chrome is closed.</b> Start it under Live → Watcher, or switch again.</span></div>`:W?.watcher?.running?`<div class="note ok">${I.check}<span><b>All set: watching on ${esc(cur.label)}.</b> Keep the Chrome window open (minimising is fine) and open the streams you want in it. Logged in once, it stays logged in.</span></div>`:`<div class="note warn">${I.warn}<span><b>Chrome is open on ${esc(cur.label)}, the watcher is not running.</b> Log in there if Whatnot asks, then start the watcher.</span><button class="btn sm go" data-act="watcher-start">${I.play}Start watcher</button></div>`;
+  return st+`<div class="list">${ACC.accounts.map((a,i)=>{const on=i===ACC.active;const ed=U.accEdit===i;
   return`<div class="acc-row ${on?'on':''}"><span class="av">${esc((a.label||'?').slice(0,2))}</span><div style="min-width:0;flex:1"><div class="n">${esc(a.label)} ${on?`<span class="pill green">active${ACC.browser_up?' · running':''}</span>`:''}</div>${ed?`<div class="frow" style="margin-top:6px"><input type="text" id="accEditIn" value="${esc(a.username||'')}" placeholder="Whatnot username" autocapitalize="off" spellcheck="false" style="max-width:220px"><button class="btn sm go" data-act="acc-name-save" data-i="${i}">Save</button><button class="btn sm" data-act="acc-name-cancel">Cancel</button></div>`:`<div class="m">${a.username?'@'+esc(a.username):'no username set'}${a.set_up===false?' · <span style="color:var(--warn)">not logged in on this machine yet: switch to it and log in once</span>':''}</div>`}</div>${ed?'':`<button class="btn sm" data-act="acc-name" data-i="${i}">${a.username?'Rename':'Set name'}</button>`}${on?'':`<button class="btn sm go" data-act="acc-switch" data-i="${i}">Switch to</button>`}</div>`}).join('')}</div>`}
 const PAGE_ACC=`<div class="cols sideR"><div class="p">
-<div class="card"><div class="h">Whatnot accounts <span class="tag" id="accN"></span></div><div class="slot" id="r-acc"></div></div>
+<div class="card"><div class="h">Whatnot accounts <span class="tag" id="accN"></span></div><div class="slot" id="r-acc"><div class="m">Loading…</div></div></div>
 <div class="card"><div class="h">Add an account</div><div class="frow">${fld('accLabel','Label','e.g. NL2','text','style="width:120px"')}<div class="grow">${fld('accUser','Whatnot username','username','text','autocapitalize="off"')}</div><button class="btn sm go" data-act="acc-add">Add</button></div><p class="hint" style="margin:8px 0 0">It gets its own Chrome profile. Switch to it, then log in once.</p></div>
 </div><div class="p"><div class="card"><div class="h">How accounts work</div><p class="hint">One Whatnot login per Chrome profile. A GB account with a UK address sees UK sellers as domestic, so their domestic-only giveaways become joinable.</p><p class="hint">The list is shared between the PC and the Mac: an account added or renamed on one shows up on the other. The login itself is not shared (Chrome keeps it per machine), so a new account needs one login on each.</p><p class="hint" style="margin:0">Switching stops Chrome and the watcher and restarts them on the other account. The username is used to spot your wins and your name in the draw.</p></div></div></div>`;
 async function loadAcc(){try{ACC=await api('/api/accounts')}catch{}if(U.sub!=='accounts'||U.accEdit!=null)return;put('r-acc',accRows());const n=$('#accN');if(n&&ACC)n.textContent=ACC.accounts[ACC.active]?.label||''}
@@ -563,6 +568,7 @@ function paint(){
     put('r-stats',stats(G));put('r-streams',streams(G));put('r-wtools',watchTools());put('r-wins',winsCard());put('r-recent',recentCard());
     const lb=$('#logbox'),near=!lb||lb.scrollTop+lb.clientHeight>=lb.scrollHeight-40,top=lb&&lb.scrollTop;
     if(put('r-log',logCard())){const nb=$('#logbox');if(nb)nb.scrollTop=near?nb.scrollHeight:top}}
+  if(U.sub==='accounts'&&U.accEdit==null&&ACC)put('r-acc',accRows());
   if(U.sub==='settings'){put('r-sw',swCard());put('r-sb',sbCard());put('r-spc',pcCard())}
   tick();
 }
@@ -579,6 +585,7 @@ setInterval(tick,100);
 
 /* ---------- polling ---------- */
 async function poll(){
+  if(poll.busy)return;poll.busy=1;
   try{
     const [w,b]=await Promise.all([api('/api/feed'),api('/api/bot/feed').catch(()=>null)]);
     W=w;B=b;lastOk=Date.now();lost=false;
@@ -586,9 +593,9 @@ async function poll(){
     if(winsSeen!==null&&wn>winsSeen){const x=B.wins[0];root.classList.add('won');setTimeout(()=>root.classList.remove('won'),1900);toast(`WIN · ${x.seller||''} · ${x.prize||''}`,1);document.title='WIN · Giveaway Control';setTimeout(()=>document.title='Giveaway Control',15000)}
     winsSeen=wn;
   }catch(e){if(Date.now()-lastOk>6000)lost=true}
-  paint();
+  poll.busy=0;paint();
 }
-async function pollStatus(){try{BS=await api('/api/bot/status')}catch{BS=null}paint()}
+async function pollStatus(){if(pollStatus.busy)return;pollStatus.busy=1;try{BS=await api('/api/bot/status')}catch{BS=null}finally{pollStatus.busy=0}paint()}
 async function loadLog(){try{WLOG=(await api('/api/log?lines=200')).lines||[]}catch{}paint()}
 async function loadStreamers(){try{STREAMERS=(await api('/api/streamers')).streamers||[]}catch{}paint()}
 setInterval(poll,2000);setInterval(pollStatus,5000);

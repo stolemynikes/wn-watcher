@@ -253,15 +253,25 @@ def api_feed():
 async def api_bot(path: str, request: Request):
     """Pass-through to the giveaway bot's panel on this machine, so the combined
     panel needs one address (and one Tailscale port) for both."""
-    import urllib.request
-    import urllib.error
+    from starlette.concurrency import run_in_threadpool
     port = int(load_config().get("companion_port") or 3100)
     body = await request.body() if request.method == "POST" else None
-    req = urllib.request.Request(f"http://127.0.0.1:{port}/api/{path}", data=body if body else (b"" if request.method == "POST" else None),
-                                 headers={"Content-Type": "application/json"}, method=request.method)
+    # In a worker thread: a slow bot answer (its iPhone check waits seconds
+    # when the phone is offline) must not freeze every other request.
+    return await run_in_threadpool(_bot_call, port, path, request.method, body)
+
+
+def _bot_call(port: int, path: str, method: str, body: bytes | None):
+    import urllib.request
+    import urllib.error
+    req = urllib.request.Request(f"http://127.0.0.1:{port}/api/{path}",
+                                 data=body or (b"" if method == "POST" else None),
+                                 headers={"Content-Type": "application/json"}, method=method)
     try:
         with urllib.request.urlopen(req, timeout=15) as r:
-            return Response(r.read(), media_type=r.headers.get("Content-Type") or "application/json", status_code=r.status, headers={"Cache-Control": r.headers.get("Cache-Control") or "no-store"})
+            return Response(r.read(), media_type=r.headers.get("Content-Type") or "application/json",
+                            status_code=r.status,
+                            headers={"Cache-Control": r.headers.get("Cache-Control") or "no-store"})
     except urllib.error.HTTPError as e:
         return Response(e.read(), media_type="application/json", status_code=e.code)
     except OSError:
@@ -575,8 +585,8 @@ def api_signature_delete():
 
 @app.get("/api/accounts")
 def api_accounts(nopull: int = 0):
-    if not nopull:
-        _pull_accounts()
+    if not nopull:      # in the background: never make this request wait on the other machine
+        threading.Thread(target=_pull_accounts, daemon=True).start()
     cfg = load_config()
     accs = chrome.accounts(cfg)
     active = int(cfg.get("active_account", 0))
