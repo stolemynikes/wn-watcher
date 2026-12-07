@@ -258,7 +258,33 @@ async def api_bot(path: str, request: Request):
     body = await request.body() if request.method == "POST" else None
     # In a worker thread: a slow bot answer (its iPhone check waits seconds
     # when the phone is offline) must not freeze every other request.
-    return await run_in_threadpool(_bot_call, port, path, request.method, body)
+    resp = await run_in_threadpool(_bot_call, port, path, request.method, body)
+    # The bot on Windows needs WebDriverAgent running on the iPhone, and only the
+    # Mac can start it (Xcode). So starting/stopping the bot here also switches
+    # WebDriverAgent on/off through the Mac's panel.
+    if (sys.platform == "win32" and request.method == "POST"
+            and path in ("start", "stop") and (peer := _peer_url())):
+        threading.Thread(target=_peer_wda, args=(peer, path), daemon=True).start()
+    return resp
+
+
+@app.post("/api/wda/peer-start")
+def api_wda_peer_start():
+    """Ask the other machine (the Mac) to start WebDriverAgent on the iPhone."""
+    if not (peer := _peer_url()):
+        raise HTTPException(400, "no other machine set up (peer_panel)")
+    try:
+        r = _remote(peer, "/api/bot/wda/start", {}, timeout=10)
+    except Exception as exc:
+        raise HTTPException(502, f"the Mac did not answer ({exc.__class__.__name__}) — is it awake?")
+    return {"message": f"Mac: {r.get('result') or r.get('error') or 'asked'}"}
+
+
+def _peer_wda(peer: str, what: str) -> None:
+    try:
+        _remote(peer, f"/api/bot/wda/{what}", {}, timeout=10)
+    except Exception:
+        pass
 
 
 def _bot_call(port: int, path: str, method: str, body: bytes | None):

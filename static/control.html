@@ -319,8 +319,8 @@ for(const k in IP)I[k]=`<svg class="ic ic-${k}" viewBox="0 0 24 24" aria-hidden=
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const $=q=>document.querySelector(q);
 const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
-const hm=d=>d.toLocaleTimeString([], {hour:'2-digit',minute:'2-digit'});
-const hms=d=>d.toLocaleTimeString([], {hour:'2-digit',minute:'2-digit',second:'2-digit'});
+const hm=d=>d.toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit',hourCycle:'h23'});
+const hms=d=>d.toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit',second:'2-digit',hourCycle:'h23'});
 const mmss=s=>s<0?'0:00':`${Math.floor(s/60)}:${String(Math.floor(s%60)).padStart(2,'0')}`;
 const streamId=u=>(/\/live\/([0-9a-f-]+)/.exec(u||'')||[])[1]||'';
 const numOf=p=>(/#\d+/.exec(p||'')||[''])[0];
@@ -399,7 +399,7 @@ function alerts(){
   const A=[];
   if(W&&!W.watcher?.running)A.push(['warn','warn','Watcher stopped','No giveaway pushes come in.','Start watcher','watcher-start']);
   if(W&&!W.browser_up)A.push(['warn','warn','Chrome is not running','The watcher needs it to see streams.','Start Chrome','browser-start']);
-  if(BS?.phone&&!BS.phone.reachable)A.push(['bad','wifioff','iPhone not reachable','Check RoamRun, Wi-Fi and the Tailscale VPN on the phone.','Retry','retry']);
+  if(BS?.phone&&!BS.phone.reachable)A.push(BS.wda&&!BS.wda.managed&&W?.peer?['bad','wifioff','WebDriverAgent is not running on the iPhone','The Mac starts it (RoamRun must see the phone, the Mac must be awake). Starting the bot asks the Mac automatically.','Start on Mac','wda-peer']:['bad','wifioff','iPhone not reachable','Check RoamRun, Wi-Fi and the Tailscale VPN on the phone.','Retry','retry']);
   if(BS?.phone?.locked)A.push(['bad','lock','iPhone locked','The bot can\'t tap. Unlock the phone.','Retry','retry']);
   if(BS?.wda?.signingProblem)A.push(['warn','warn','WebDriverAgent signature problem',String(BS.wda.signingProblem).slice(0,120),'Renew','renew']);
   return A;
@@ -618,6 +618,7 @@ const ACT={
  'open-streamer':(e)=>post('/api/streamers/open',{username:e.dataset.u}).then(j=>say(j,'Opened')),
  'recent-more':()=>{U.recentAll=!U.recentAll},
  'log-toggle':()=>{U.logOpen=!U.logOpen;if(U.logOpen)loadLog()},
+ 'wda-peer':()=>post('/api/wda/peer-start').then(j=>say(j,'Asked the Mac')),
  'retry':()=>pollStatus().then(()=>toast('Checked again')),
  'inv-track':()=>{const t=val('invTrack');if(!t)return toast('Paste a tracking number first','bad');open('/invoice?tracking='+encodeURIComponent(t),'_blank')},
  'inv-range':()=>{const a=+val('invFrom'),b=+val('invTo');if(a<1||b<1)return toast('Give both ends of the range','bad');if(Math.abs(b-a)+1>60)return toast('60 orders at a time is the limit','bad');toast('Reading '+(Math.abs(b-a)+1)+' orders, this takes a moment');open(`/invoices?start=${a}&end=${b}`,'_blank')},
