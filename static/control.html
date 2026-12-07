@@ -237,15 +237,54 @@ h1{font-size:clamp(28px,4vw,40px);line-height:1.1;font-weight:700;text-wrap:bala
 
 body{padding:clamp(10px,2vw,24px)}
 .frame{max-width:1360px;margin:0 auto;border:0;background:none;padding:0}
-.seg a{padding:5px 12px;display:flex;gap:6px;align-items:center;color:var(--muted);text-decoration:none}
-.seg a:hover{color:var(--ink)}
+.slot{display:contents}
+.seg a{padding:5px 12px;display:flex;gap:6px;align-items:center;color:var(--muted);text-decoration:none;border-radius:99px;transition:color .2s,background-color .2s}
+.seg a:hover{color:var(--ink);background:rgba(255,255,255,.05)}
 .filters button{font:inherit;font-size:12px;color:var(--muted);background:none;border:1px solid var(--hair);border-radius:99px;padding:3px 10px;cursor:pointer;transition:background-color .2s,color .2s}
 .filters button.on{color:var(--ink);background:var(--glass2)}
 a.shot{text-decoration:none}.shot img.scr{object-fit:cover;display:block;background:#111}.shot span{font-size:11px;color:var(--muted)}
-.frame.quiet .ga,.frame.quiet .page,.frame.quiet .hero:not(.anim-combo){animation:none}
+/* only new things animate in; a refresh never replays an entrance */
+.hero{animation:none}
+.ga:not(.fresh){animation:none}
+.ga.win:not(.fresh):after{animation:none}
 .anim-combo.settled,.anim-combo.settled *,.anim-combo.settled:before,.anim-combo.settled:after{animation:none!important;transition:none!important}
 .anim-combo.settled .rg .chk{stroke-dashoffset:0}.anim-combo.settled:after{clip-path:none}.anim-combo.settled:before,.anim-combo.settled .burst{display:none}
+.anim-combo.settled .rv{opacity:0}
 .btn[disabled]{opacity:.5;pointer-events:none}
+.btn.sm{padding:7px 12px;font-size:13px;border-radius:10px;min-height:36px}
+a.btn{text-decoration:none}
+.link{display:inline-flex;align-items:center;gap:8px;background:none;border:0;padding:0;font-weight:600;color:var(--muted)}
+.link:hover{color:var(--ink)}.link .ic-down{transition:transform .3s var(--ez)}
+#toast.bad{border-color:rgba(255,107,107,.6)}#toast.bad .ic{color:var(--bad)}
+.hint{font-size:12.5px;color:var(--muted);margin:0 0 12px;line-height:1.55}
+.fl{display:flex;flex-direction:column;gap:5px;font-size:12px;color:var(--muted);font-weight:600}
+.form{display:grid;gap:10px}
+.g2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+@media(max-width:560px){.g2{grid-template-columns:1fr}}
+.frow{display:flex;gap:8px;flex-wrap:wrap;align-items:flex-end}.frow>.grow{flex:1;min-width:160px}
+.sep{height:1px;background:var(--hair);margin:14px 0}
+input[type=text],input[type=number],select,textarea{font:inherit;font-size:14px;font-weight:400;color:var(--ink);background:rgba(0,0,0,.28);border:1px solid var(--hair);border-radius:10px;padding:8px 11px;min-height:38px;width:100%;transition:border-color .2s,box-shadow .2s}
+textarea{resize:vertical;font:12.5px/1.5 var(--mono)}
+select{appearance:none;background-image:linear-gradient(45deg,transparent 50%,var(--muted) 50%),linear-gradient(135deg,var(--muted) 50%,transparent 50%);background-position:calc(100% - 16px) 50%,calc(100% - 11px) 50%;background-size:5px 5px;background-repeat:no-repeat;padding-right:30px}
+select option{background:#111827}
+input:focus,select:focus,textarea:focus{outline:none;border-color:var(--accent);box-shadow:0 0 0 3px rgba(94,168,255,.18)}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.cmd{display:flex;gap:8px;align-items:center;background:rgba(0,0,0,.35);border:1px solid var(--hair);border-radius:10px;padding:6px 6px 6px 11px;margin-top:6px}
+.cmd code{flex:1;font:12px var(--mono);overflow-wrap:anywhere;user-select:all}
+.sshf{margin-top:10px}
+.logbox{font:12px/1.6 var(--mono);background:rgba(0,0,0,.35);border:1px solid var(--hair);border-radius:12px;padding:10px 12px;max-height:340px;overflow:auto;color:#b9c2d3;margin:10px 0 0;white-space:pre-wrap;overflow-wrap:anywhere}
+.logbox .lt{color:var(--muted);margin-right:8px}
+.l-bad{color:var(--bad)}.l-win{color:var(--gold)}.l-give{color:var(--accent)}.l-ok{color:var(--ok)}.l-dim{color:var(--muted)}
+.cols.half{grid-template-columns:1fr 1fr;align-items:start}
+@media(max-width:900px){.cols.half{grid-template-columns:1fr}}
+.cols.sideR{align-items:start}
+.acc-row{display:flex;align-items:center;gap:12px}
+.acc-row .av{width:36px;height:36px;border-radius:10px;display:grid;place-items:center;font-weight:700;font-size:13px;background:var(--glass2);border:1px solid var(--hair);flex:none}
+.acc-row.on .av{border-color:rgba(74,222,128,.5);color:var(--ok)}
+.selr{display:grid;grid-template-columns:1fr auto auto;gap:8px;align-items:end;margin-bottom:10px}
+.selm{grid-column:1/-1;font-size:12px;min-height:0}.selm.hit{color:var(--ok)}
+.qr{background:#fff;padding:9px;border-radius:12px;line-height:0}.qr img{width:132px;height:132px;display:block}
+.list .btn.sp{margin-left:auto}
 </style></head><body>
 <div id="app" class="frame"><div class="p"><div class="m">Loading…</div></div></div>
 <div id="toast" role="status" aria-live="polite"></div>
@@ -285,12 +324,13 @@ const clean=p=>String(p||'').replace(/\s*#\d+\s*$/,'').trim();
 const sentToDate=(hhmmss,ref)=>{if(!hhmmss)return null;const[h,m,s]=hhmmss.split(':').map(Number);const d=new Date(ref||Date.now());d.setHours(h,m,s,0);if(d-(ref||Date.now())>3600e3)d.setDate(d.getDate()-1);return d};
 const median=a=>{if(!a.length)return null;const v=[...a].sort((x,y)=>x-y);return v[v.length>>1]};
 async function api(path,opts){const r=await fetch(path,{cache:'no-store',...opts});if(!r.ok)throw new Error(path+' '+r.status);return r.json()}
-const post=(path,body)=>api(path,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body||{})});
-const toast=(m,w)=>{const el=$('#toast');el.classList.toggle('gold',!!w);el.innerHTML=(w?I.trophy:I.check)+'<span></span>';el.lastChild.textContent=m;el.classList.remove('show');void el.offsetWidth;el.classList.add('show');clearTimeout(toast.t);toast.t=setTimeout(()=>el.classList.remove('show'),2800)};
+async function post(path,body,method='POST'){const r=await fetch(path,{method,headers:{'Content-Type':'application/json'},body:JSON.stringify(body||{})});let j={};try{j=await r.json()}catch{}if(!r.ok)throw new Error(j.detail||j.error||j.message||('HTTP '+r.status));return j}
+const toast=(m,w)=>{const el=$('#toast');el.classList.toggle('gold',w===1||w==='gold');el.classList.toggle('bad',w==='bad');el.innerHTML=(w==='bad'?I.warn:w?I.trophy:I.check)+'<span></span>';el.lastChild.textContent=m;el.classList.remove('show');void el.offsetWidth;el.classList.add('show');clearTimeout(toast.t);toast.t=setTimeout(()=>el.classList.remove('show'),2800)};
 
 /* ---------- state ---------- */
 const U={sub:'live',group:true,al:false,more:false,open:new Set()};
-let W=null,B=null,BS=null,lastOk=0,lost=false,winsSeen=null,celebrated=null,firstPaint=true;
+let W=null,B=null,BS=null,lastOk=0,lost=false,winsSeen=null,celebKey=null,celebAt=0;
+const seenRows=new Set();
 
 /* ---------- model ---------- */
 function model(){
@@ -334,7 +374,7 @@ function lifeOf(g){
 }
 const life=L=>`<div class="life">${L.map(([k,v])=>`<span class="${k}">${esc(v)}</span>`).join('')}</div>`;
 const rowCls=g=>g.won?'win':g.isCurrent?'now':g.status==='skipped'?'skip':'';
-const rightOf=g=>g.open&&!g.won&&g.status!=='skipped'?`<span class="t r"><span data-left="${g.push.getTime()}">${mmss(g.left)}</span> left</span>`:`<span class="t r ${g.won?'g':g.status==='missed'?'bad':''}">${g.won?'WIN':esc(g.status)}</span>`;
+const rightOf=g=>g.open&&!g.won&&g.status!=='skipped'?`<span class="t r"><span data-left="${g.push.getTime()}"></span> left</span>`:`<span class="t r ${g.won?'g':g.status==='missed'?'bad':''}">${g.won?'WIN':esc(g.status)}</span>`;
 function detail(g){
   const a=g.last;let h='';
   if(a&&a.steps&&Object.keys(a.steps).length)h+=`<div class="steps">${Object.entries(a.steps).map(([k,v])=>`<span class="d">${esc(k)} ${Number(v).toFixed(1)}s</span>`).join('')}</div>`;
@@ -349,8 +389,8 @@ function whyOf(g){const a=g.last;if(!a||g.okAtt||!a.reason)return'';return`<div 
 
 /* ---------- views ---------- */
 const V={};
-V.top=()=>{const peer=W?.peer;const ago=lastOk?Math.round((Date.now()-lastOk)/1000):null;const ph=BS?.phone;
- return`<div class="top"><span class="name">Giveaway Control</span><div class="seg"><span class="on"><i class="dot"></i>${esc(W?.machine||'this machine')}</span>${peer?`<a href="${esc(peer.url)}/control"><i class="dot off"></i>${esc(peer.label||'other')}</a>`:''}</div><div class="chips">${lost?'<div class="chip upd"><i class="dot bad"></i>offline</div>':`<div class="chip upd"><i class="dot live"></i>updated <span data-ago>${ago??'–'}s</span> ago</div>`}<div class="chip"><i class="dot ${W?.watcher?.running?'live':'off'}"></i>Watcher ${(W?.live||[]).length}</div><div class="chip"><i class="dot ${B?.running?(B.paused?'warn':'live'):'off'}"></i>Bot ${B?.running?(B.paused?'paused':'running'):'stopped'}</div><div class="chip"><i class="dot ${ph?.reachable?(ph.locked?'warn':''):'bad'}"></i>iPhone${ph?.reachable?(ph.locked?' locked':''):' offline'}</div></div></div>`};
+V.top=()=>{const peer=W?.peer;const ph=BS?.phone;
+ return`<div class="top"><span class="name">Giveaway Control</span><div class="seg"><span class="on"><i class="dot"></i>${esc(W?.machine||'this machine')}</span>${peer?`<a href="${esc(peer.url)}/control"><i class="dot off"></i>${esc(peer.label||'other')}</a>`:''}</div><div class="chips">${lost?'<div class="chip upd"><i class="dot bad"></i>offline</div>':`<div class="chip upd"><i class="dot live"></i>updated <span data-ago>–</span> ago</div>`}<div class="chip"><i class="dot ${W?.watcher?.running?'live':'off'}"></i>Watcher ${W?.watcher?.running?(W.live||[]).length+' streams':'stopped'}</div><div class="chip"><i class="dot ${B?.running?(B.paused?'warn':'live'):'off'}"></i>Bot ${B?.running?(B.paused?'paused':'running'):'stopped'}</div><div class="chip"><i class="dot ${ph?.reachable?(ph.locked?'warn':''):'bad'}"></i>iPhone${ph?.reachable?(ph.locked?' locked':''):' offline'}</div></div></div>`};
 function alerts(){
   const A=[];
   if(W&&!W.watcher?.running)A.push(['warn','warn','Watcher stopped','No giveaway pushes come in.','Start watcher','watcher-start']);
@@ -375,9 +415,10 @@ function hero(){
   const ends=sentToDate(c.sent,new Date(c.startedAt));
   const ok=c.done&&/^ENTERED/.test(c.result||'');
   const key=c.startedAt;
-  return`<div class="card hero ${c.done?'joined':''} ${ok&&celebrated!==key?'anim-combo':ok?'anim-combo settled':''}" data-hero="${esc(key)}"><div class="ringw"><div class="rg" data-ring data-start="${new Date(c.startedAt).getTime()}" data-done="${c.done?1:0}"><svg viewBox="0 0 88 88" aria-hidden="true"><circle class="trk" cx="44" cy="44" r="34"/><circle class="trk o" cx="44" cy="44" r="41"/><circle class="arc a" cx="44" cy="44" r="34" pathLength="100"/><circle class="arc b" cx="44" cy="44" r="41" pathLength="100"/><path class="chk" d="M31 45l9 9 18-19" pathLength="100"/></svg><div class="rv" data-el>0.0s</div><div class="burst">${Array.from({length:12},(_,i)=>`<i style="--r:${i*30}deg"></i>`).join('')}</div></div><span class="lbl" data-rl>median ${MED.toFixed(1)}s</span></div><div><div class="lbl">${c.done?(ok?'Joined':'Attempt finished'):'Entering'} · attempt ${c.attempt||1}/4${ends?` · giveaway ends in <span data-left="${ends.getTime()}">–</span>`:''}</div><div class="host">${esc(c.seller||'?')}</div><div class="prize">${esc(clean(c.prize))}</div><div class="stage">${c.done?esc(ok?`Entered in ${(c.steps&&Object.values(c.steps).reduce((a,b)=>a+b,0)||0).toFixed(1)}s`:c.result||''):c.spinning?'spinning block on screen · waiting…':'step: '+esc(c.step||'start')}</div><div class="steps">${STEPS.map(s=>`<span class="${done.includes(s)||c.done?'d':s===STEPS.find(x=>!done.includes(x))?'c':''}">${s}</span>`).join('')}</div></div><div class="hb" style="display:flex;flex-direction:column;gap:8px"><button class="btn" data-act="bot-pause">${I.pause}Pause</button><button class="btn stop" data-act="bot-stop">${I.stop}Stop</button></div></div>`;
+  return`<div class="card hero ${c.done?'joined':''} ${celebCls(ok,key)}" data-hero="${esc(key)}"><div class="ringw"><div class="rg" data-ring data-start="${new Date(c.startedAt).getTime()}" data-done="${c.done?1:0}"><svg viewBox="0 0 88 88" aria-hidden="true"><circle class="trk" cx="44" cy="44" r="34"/><circle class="trk o" cx="44" cy="44" r="41"/><circle class="arc a" cx="44" cy="44" r="34" pathLength="100"/><circle class="arc b" cx="44" cy="44" r="41" pathLength="100"/><path class="chk" d="M31 45l9 9 18-19" pathLength="100"/></svg><div class="rv" data-el>0.0s</div><div class="burst">${Array.from({length:12},(_,i)=>`<i style="--r:${i*30}deg"></i>`).join('')}</div></div><span class="lbl" data-rl>median ${MED.toFixed(1)}s</span></div><div><div class="lbl">${c.done?(ok?'Joined':'Attempt finished'):'Entering'} · attempt ${c.attempt||1}/4${ends?` · giveaway ends in <span data-left="${ends.getTime()}">–</span>`:''}</div><div class="host">${esc(c.seller||'?')}</div><div class="prize">${esc(clean(c.prize))}</div><div class="stage">${c.done?esc(ok?`Entered in ${(c.steps&&Object.values(c.steps).reduce((a,b)=>a+b,0)||0).toFixed(1)}s`:c.result||''):c.spinning?'spinning block on screen · waiting…':'step: '+esc(c.step||'start')}</div><div class="steps">${STEPS.map(s=>`<span class="${done.includes(s)||c.done?'d':s===STEPS.find(x=>!done.includes(x))?'c':''}">${s}</span>`).join('')}</div></div><div class="hb" style="display:flex;flex-direction:column;gap:8px"><button class="btn" data-act="bot-pause">${I.pause}Pause</button><button class="btn stop" data-act="bot-stop">${I.stop}Stop</button></div></div>`;
 }
 let MED=14.2;
+function celebCls(ok,key){if(!ok)return'';if(celebKey!==key){celebKey=key;celebAt=Date.now()}return Date.now()-celebAt<3000?'anim-combo':'anim-combo settled'}
 function stats(G){
   const att=B?.attempts||[];const ent=att.filter(a=>a.outcome==='entered');
   const tried=G.filter(g=>g.attempts.length&&g.status!=='skipped'&&g.status!=='entering'&&g.status!=='retrying');
@@ -391,7 +432,7 @@ function streams(G){
   const live=(W?.live||[]).map(t=>{const sid=streamId(t.url);const g=G.find(g=>g.stream===sid&&g.open);const seller=(g&&g.seller)||t.seller||String(t.title||'').split(/[|·—-]/)[0].trim();return{...t,seller,g}});
   live.sort((a,b)=>(a.g?0:1)-(b.g?0:1)||(a.g&&b.g?a.g.left-b.g.left:0));
   const off=(W?.events||[]).filter(e=>e.kind==='stream_ended').slice(-8).reverse();
-  return`<div class="card"><div class="h">Streams <span class="tag">${live.length} live${off.length?' · '+off.length+' offline':''}</span></div><div class="list">${live.map(t=>`<div><i class="dot"></i><div><div class="n">${esc(t.seller||'stream')}</div>${t.g?`<div class="m"><span class="prize">${esc(t.g.prize)}</span></div>`:t.giveaway?`<div class="m"><span class="prize">${esc(clean(t.prize))}</span></div>`:''}</div>${t.g?`<span class="sp t g">${I.gift}<span data-left="${t.g.push.getTime()}">${mmss(t.g.left)}</span></span>`:'<span class="sp m">no giveaway</span>'}</div>`).join('')||'<div class="m">No live streams open.</div>'}${off.map(o=>`<div class="off"><i class="dot off"></i><span class="n" style="font-weight:400">${esc(String(o.title||'').split(/[|·—-]/)[0].trim()||'stream')}</span><span class="sp t">offline ${hm(new Date(o.at))}</span></div>`).join('')}</div></div>`}
+  return`<div class="card"><div class="h">Streams <span class="tag">${live.length} live${off.length?' · '+off.length+' offline':''}</span></div><div class="list">${live.map(t=>`<div><i class="dot"></i><div><div class="n">${esc(t.seller||'stream')}</div>${t.g?`<div class="m"><span class="prize">${esc(t.g.prize)}</span></div>`:t.giveaway?`<div class="m"><span class="prize">${esc(clean(t.prize))}</span></div>`:''}</div>${t.g?`<span class="sp t g">${I.gift}<span data-left="${t.g.push.getTime()}"></span></span>`:'<span class="sp m">no giveaway</span>'}</div>`).join('')||'<div class="m">No live streams open.</div>'}${off.map(o=>`<div class="off"><i class="dot off"></i><span class="n" style="font-weight:400">${esc(String(o.title||'').split(/[|·—-]/)[0].trim()||'stream')}</span><span class="sp t">offline ${hm(new Date(o.at))}</span></div>`).join('')}</div></div>`}
 function winsCard(){const w=B?.wins||[];return`<div class="card"><div class="h">Wins today <span class="tag">this month ${B?.winsMonth??'–'}</span></div><div class="list">${w.map(x=>`<div>${I.trophy}<div><div class="n">${esc(x.seller||'?')}</div><div class="prize">${esc(x.prize||'')}${x.guessed?' <span class="m">(guessed)</span>':''}</div></div><span class="sp t">${esc((x.time||'').slice(0,5))}</span></div>`).join('')||'<div class="m">No wins yet today.</div>'}</div></div>`}
 function timeline(G){
   if(!G.length)return`<div class="card"><div class="h">Giveaways</div><div class="empty"><div class="eico">${I.live}</div><div class="n">No giveaways yet today</div><div class="m">Watching ${(W?.live||[]).length} streams. The first push shows up here, with every step until the result.</div></div></div>`;
@@ -400,7 +441,7 @@ function timeline(G){
   const filt=`<div class="filters">${[['all','All'],['open','Open'],['entered','Entered'],['won','Won'],['missed','Missed'],['skipped','Skipped']].map(([k,l])=>`<button data-filter="${k}" class="${(U.filter||'all')==k?'on':''}">${l} ${cnt[k]}</button>`).join('')}</div>`;
   const pass=g=>{const f=U.filter||'all';return f=='all'||(f=='open'&&g.open)||(f=='entered'&&g.okAtt)||(f=='won'&&g.won)||(f=='missed'&&g.status==='missed')||(f=='skipped'&&g.status==='skipped')};
   const Gf=G.filter(pass);
-  const row=(g,i,extra='')=>`<div class="ga ${rowCls(g)} ${U.open.has(g.key)?'ex':''}" data-x="${esc(g.key)}" style="--i:${firstPaint?i:0}"><span class="t">${hms(g.push)}</span><div><div class="n">${esc(g.seller||'?')}</div><div class="${g.status==='skipped'?'m':'prize'}">${esc(g.prize||g.num)}</div>${extra}</div>${life(lifeOf(g))}${rightOf(g)}${whyOf(g)}${detail(g)}</div>`;
+  const row=(g,i,extra='')=>`<div class="ga ${rowCls(g)} ${U.open.has(g.key)?'ex':''} ${seenRows.has(g.key)?'':'fresh'}" data-x="${esc(g.key)}" style="--i:${Math.min(i,12)}"><span class="t">${hms(g.push)}</span><div><div class="n">${esc(g.seller||'?')}</div><div class="${g.status==='skipped'?'m':'prize'}">${esc(g.prize||g.num)}</div>${extra}</div>${life(lifeOf(g))}${rightOf(g)}${whyOf(g)}${detail(g)}</div>`;
   if(!U.group){const open=Gf.filter(g=>g.open),done=Gf.filter(g=>!g.open);const lim=U.more?done.length:20;
     return`<div class="card"><div class="h">Giveaways ${tog}</div>${filt}${open.length?`<div class="sub">Open now</div>${open.map(row).join('')}`:''}<div class="sub">Earlier${done.length>20?' · latest 20':''}</div>${done.slice(0,lim).map(row).join('')}${done.length>20?`<button class="more" data-more>${U.more?'Show less':`Load more (${done.length-20} older)`}</button>`:''}</div>`}
   const by=new Map();for(const g of Gf){if(!by.has(g.seller))by.set(g.seller,[]);by.get(g.seller).push(g)}
@@ -412,27 +453,123 @@ function timeline(G){
     return html.replace('<div class="gx"><div>',`<div class="gx"><div><div class="sub" style="margin-top:0">Earlier from ${esc(c.s)}</div><div class="plist">${c.rest.map(g=>`<div><span class="t">${hm(g.push)}</span><span class="${g.status==='skipped'?'m':'prize'}">${esc(g.prize||g.num)}</span><span class="sp pill ${g.won?'gold':g.okAtt?'green':g.status==='missed'?'red':'grey'}">${g.won?'won':esc(g.okAtt?'entered':g.status)}</span></div>`).join('')}</div><div class="sub">Latest attempt</div>`)};
   const open=cards.filter(c=>c.g.open),done=cards.filter(c=>!c.g.open);
   return`<div class="card"><div class="h">Giveaways ${tog}</div>${filt}${open.length?`<div class="sub">Open now</div>${open.map(card).join('')}`:''}<div class="sub">Earlier · one card per streamer</div>${done.map(card).join('')}</div>`}
-V.live=()=>{const G=model();return`<div class="cols sideR"><div class="p">${hero()}${timeline(G)}</div><div class="p">${stats(G)}${streams(G)}${winsCard()}</div></div>`};
-const later=(t,d)=>`<div class="card"><div class="h">${t}</div><div class="empty"><div class="n">${t} comes next</div><div class="m">${d}</div><a class="btn" style="margin-top:10px;display:inline-flex;padding:9px 16px" href="/" target="_blank">Open the classic panel</a></div></div>`;
-V.invoices=()=>later('Invoices','Purchases, making invoices and your invoice details move here in the next step. Until then they are in the classic panel.');
-V.accounts=()=>later('Accounts','Switching and adding Whatnot accounts moves here in the next step.');
-V.settings=()=>later('Settings','Phone alerts, detection, Wake PC and remote control move here in the next step.');
+/* ---------- extra live cards ---------- */
+const lineCls=l=>/challenge|failed|blind|error|REFUSED/i.test(l)?'l-bad':/WIN|WON|🏆/.test(l)?'l-win':/GIVEAWAY|Giveaway —/.test(l)?'l-give':/ENTERED|entered/.test(l)?'l-ok':/attached|waiting|ended|stopping/i.test(l)?'l-dim':'';
+let WLOG=[],STREAMERS=[];
+function logCard(){
+  const src=U.logSrc||'watcher';const lines=src==='bot'?(BS?.lines||[]):WLOG;
+  const body=U.logOpen?`<div class="logbox" id="logbox">${lines.length?lines.map(l=>{const m=/^(\[[^\]]+\]\s*)?(.*)$/s.exec(l)||[];return`<div><span class="lt">${esc((m[1]||'').trim())}</span><span class="${lineCls(m[2]||'')}">${esc(m[2]||'')}</span></div>`}).join(''):'<div class="l-dim">Nothing yet.</div>'}</div>`:'';
+  return`<div class="card"><div class="h"><button class="link" data-act="log-toggle">${I.term}<span>Activity log</span>${I.down}</button>${U.logOpen?`<div class="segb"><button class="${src==='watcher'?'on':''}" data-log="watcher">Watcher</button><button class="${src==='bot'?'on':''}" data-log="bot">Bot</button></div>`:''}</div>${body}</div>`}
+function recentCard(){const L=STREAMERS.slice(0,U.recentAll?40:6);if(!L.length)return'';const now=Date.now()/1000;
+  return`<div class="card"><div class="h">Recently seen <span class="tag">${STREAMERS.length}</span></div><div class="list">${L.map(s=>{const m=s.at?Math.round((now-s.at)/60):null;return`<div><div><div class="n">${esc(s.username)}</div><div class="m">${m==null?'':m<60?m+'m ago':Math.round(m/60)+'h ago'}</div></div><button class="btn sm sp" data-act="open-streamer" data-u="${esc(s.username)}">Open</button></div>`}).join('')}</div>${STREAMERS.length>6?`<button class="more" data-act="recent-more">${U.recentAll?'Show less':'Show all'}</button>`:''}</div>`}
+function watchTools(){const run=W?.watcher?.running;return`<div class="frow">${run?`<button class="btn sm" data-act="watcher-stop">${I.stop}Stop watcher</button>`:`<button class="btn sm go" data-act="watcher-start">${I.play}Start watcher</button>`}${W&&!W.browser_up?`<button class="btn sm" data-act="browser-start">Open Chrome</button>`:`<button class="btn sm" data-act="close-tabs">Close all tabs</button>`}</div>`}
+
+/* ---------- invoices ---------- */
+let ORDERS=null,HIST=null;
+const orderRows=()=>ORDERS==null?'<div class="m">Loading…</div>':!ORDERS.length?'<div class="m">No order open. In the watched Chrome: Activity → Purchases → tap an order (the page with its tracking).</div>':`<div class="list">${ORDERS.map(o=>`<div><div style="min-width:0"><div class="n">${esc(o.item||'—')} <span class="m">${esc(o.total||'')}</span></div><div class="m">${esc(o.seller||'')}${o.tracking?' · '+esc(o.tracking):''}</div></div><a class="btn sm sp" target="_blank" rel="noopener" href="/invoice?order_id=${encodeURIComponent(o.order_id)}">${I.receiptdoc}Invoice</a></div>`).join('')}</div>`;
+const histRows=()=>HIST==null?'':HIST.error?`<div class="m">${esc(HIST.error)}</div>`:!HIST.length?'<div class="m">Nothing in your history.</div>':`<div class="list">${HIST.map(o=>`<div><span class="t">${o.n}.</span><div style="min-width:0"><div class="n" style="font-weight:500">${esc(o.title||'—')}</div><div class="m">${esc((o.date||'').replace(/^\w+,\s*/,'').replace(/\s*\d\d:\d\d:\d\d.*$/,''))}${o.won?' · giveaway':''}</div></div></div>`).join('')}</div>`;
+const fld=(id,label,ph='',type='text',extra='')=>`<label class="fl">${label}<input type="${type}" id="${id}" placeholder="${esc(ph)}" spellcheck="false" ${extra}></label>`;
+const INV_FIELDS=[['invName','invoice_buyer_name'],['invStreet','invoice_buyer_street'],['invPost','invoice_buyer_postcode'],['invCity','invoice_buyer_city'],['invProv','invoice_buyer_province'],['invCountry','invoice_buyer_country'],['invGivy','invoice_giveaway_value'],['invOrigin','invoice_default_origin'],['invVia','invoice_via_address'],['invCurrency','invoice_currency']];
+const PAGE_INV=`<div class="cols sideR"><div class="p">
+<div class="card"><div class="h">Orders open in the browser <span class="tag" id="invN"></span></div><p class="hint">For a customs or myUS declaration. Open an order in the watched Chrome and it shows up here. Make a clean invoice, then Print or Save as PDF.</p><div class="slot" id="r-orders"></div>
+<div class="frow" style="margin-top:12px"><div class="grow">${fld('invTrack','Or paste a tracking number','e.g. 1Z…')}</div><button class="btn sm" data-act="inv-track">${I.receiptdoc}Make invoice</button></div></div>
+<div class="card"><div class="h">Batch from your purchase history</div><p class="hint">Numbered newest first: 1 is your latest order. Both ends included, one invoice per page. Each order is read once in the background, a few seconds each.</p>
+<div class="frow">${fld('invFrom','From','','number','min="1" value="1" style="width:90px"')}${fld('invTo','To','','number','min="1" value="5" style="width:90px"')}<button class="btn sm" data-act="inv-range">Make invoices</button><button class="btn sm" data-act="inv-hist">Show history</button></div><div class="slot" id="r-hist"></div></div>
+</div><div class="p">
+<div class="card"><div class="h">Your details on the invoice</div><div class="form">
+${fld('invName','Your name (recipient)')}${fld('invStreet','Street + number')}
+<div class="g2">${fld('invPost','Postcode')}${fld('invCity','City')}</div>
+<div class="g2">${fld('invProv','Province / state (optional)')}${fld('invCountry','Country','Netherlands')}</div>
+<div class="g2">${fld('invGivy','Giveaway item value (€)','','number','step="0.01" min="0"')}<label class="fl">Invoice currency<select id="invCurrency"><option value="AUTO">Auto (match the order)</option><option value="GBP">£ GBP</option><option value="EUR">€ EUR</option><option value="USD">$ USD</option></select></label></div>
+<p class="hint">Enter values in euros. The invoice is written in the currency above at that day's ECB rate.</p>
+${fld('invOrigin','Default country of origin (optional)','e.g. Japan')}
+<label class="fl">Forwarding address (optional, one line each)<textarea id="invVia" rows="5" spellcheck="false"></textarea></label>
+<div class="frow"><button class="btn sm go" data-act="inv-save">Save</button></div>
+<div class="sep"></div>
+<div class="frow" style="align-items:center"><span class="m" id="sigState">Signature: …</span><span style="flex:1"></span><input type="file" id="sigFile" accept="image/*" hidden><button class="btn sm" data-act="sig-pick">Upload signature</button><button class="btn sm stop" data-act="sig-remove">Remove</button></div>
+</div></div></div></div>`;
+async function loadSig(){try{const d=await api('/api/signature');const e=$('#sigState');if(e)e.textContent='Signature: '+(d.has?'uploaded':'none')}catch{}}
+async function loadOrders(){try{ORDERS=(await api('/api/orders')).orders||[]}catch{ORDERS=ORDERS||[]}if(U.sub!=='invoices')return;put('r-orders',orderRows());const n=$('#invN');if(n)n.textContent=ORDERS.length}
+
+/* ---------- accounts ---------- */
+let ACC=null;
+function accRows(){if(!ACC)return'<div class="m">Loading…</div>';
+  return`<div class="list">${ACC.accounts.map((a,i)=>{const on=i===ACC.active;const ed=U.accEdit===i;
+  return`<div class="acc-row ${on?'on':''}"><span class="av">${esc((a.label||'?').slice(0,2))}</span><div style="min-width:0;flex:1"><div class="n">${esc(a.label)} ${on?`<span class="pill green">active${ACC.browser_up?' · running':''}</span>`:''}</div>${ed?`<div class="frow" style="margin-top:6px"><input type="text" id="accEditIn" value="${esc(a.username||'')}" placeholder="Whatnot username" autocapitalize="off" spellcheck="false" style="max-width:220px"><button class="btn sm go" data-act="acc-name-save" data-i="${i}">Save</button><button class="btn sm" data-act="acc-name-cancel">Cancel</button></div>`:`<div class="m">${a.username?'@'+esc(a.username):'no username set'} · profile ${esc(a.profile||'')}</div>`}</div>${ed?'':`<button class="btn sm" data-act="acc-name" data-i="${i}">${a.username?'Rename':'Set name'}</button>`}${on?'':`<button class="btn sm go" data-act="acc-switch" data-i="${i}">Switch to</button>`}</div>`}).join('')}</div>`}
+const PAGE_ACC=`<div class="cols sideR"><div class="p">
+<div class="card"><div class="h">Whatnot accounts <span class="tag" id="accN"></span></div><div class="slot" id="r-acc"></div></div>
+<div class="card"><div class="h">Add an account</div><div class="frow">${fld('accLabel','Label','e.g. NL2','text','style="width:120px"')}<div class="grow">${fld('accUser','Whatnot username','username','text','autocapitalize="off"')}</div><button class="btn sm go" data-act="acc-add">Add</button></div><p class="hint" style="margin:8px 0 0">It gets its own Chrome profile. Switch to it, then log in once.</p></div>
+</div><div class="p"><div class="card"><div class="h">How accounts work</div><p class="hint">One Whatnot login per Chrome profile. A GB account with a UK address sees UK sellers as domestic, so their domestic-only giveaways become joinable.</p><p class="hint" style="margin:0">Switching stops Chrome and the watcher and restarts them on the other account. The username is used to spot your wins and your name in the draw.</p></div></div></div>`;
+async function loadAcc(){try{ACC=await api('/api/accounts')}catch{}if(U.sub!=='accounts'||U.accEdit!=null)return;put('r-acc',accRows());const n=$('#accN');if(n&&ACC)n.textContent=ACC.accounts[ACC.active]?.label||''}
+
+/* ---------- settings ---------- */
+let CFG=null,SEL=null,PHONE=null,SSH=null,WAKE=null;
+const SEL_LABELS={giveaway_present:'Giveaway running',entries:'Entry count',prize:'Prize name',buyers_only:'Buyers only',followers_only:'Followers only',challenge:'Bot challenge'};
+const cmd=v=>`<div class="cmd"><code>${esc(v)}</code><button class="btn sm" data-act="copy" data-v="${esc(v)}">Copy</button></div>`;
+const PAGE_SET=`<div class="cols half"><div class="p">
+<div class="card"><div class="h">Watcher</div><div class="slot" id="r-sw"></div>
+<div class="sep"></div><div class="frow">${fld('cfgPoll','Check every (s)','','number','min="1" max="30" style="width:110px"')}${fld('cfgConfirm','Confirm polls','','number','min="1" max="6" style="width:110px"')}<button class="btn sm" data-act="timing-save">Save</button></div><p class="hint" style="margin:8px 0 0">Confirm polls: how many readings must agree before a push. 2 rides out a half-drawn page.</p></div>
+<div class="card"><div class="h">Giveaway bot</div><div class="slot" id="r-sb"></div></div>
+<div class="card"><div class="h">Phone alerts <span class="tag" id="notifTag"></span></div><div class="frow"><label class="fl" style="width:150px">Service<select id="cfgNotifier"><option value="bark">Bark (iPhone)</option><option value="ntfy">ntfy</option></select></label><div class="grow">${fld('cfgKey','Key / topic','paste to change','text','autocomplete="off"')}</div></div><div class="frow" style="margin-top:10px"><button class="btn sm go" data-act="notif-save">Save</button><button class="btn sm" data-act="notif-test">Send test</button></div></div>
+<div class="slot" id="r-spc"></div>
+</div><div class="p">
+<div class="card"><div class="h">Detection</div><p class="hint">Giveaways are found by the words on the page. If Whatnot rewords them, edit a pattern, press Try to see what it matches on the open tabs, then Save.</p><div class="slot" id="r-sel"></div><div class="frow" style="margin-top:10px"><button class="btn sm" data-act="page-text">Show the page text</button></div><pre class="logbox" id="pageText" hidden></pre></div>
+<div class="card"><div class="h">Use on your phone</div><div class="slot" id="r-phone"></div></div>
+<div class="card"><div class="h">Remote control (SSH) <div class="segb" style="margin-left:auto"><button data-ssh="shortcut" class="on">Shortcuts</button><button data-ssh="terminal">Terminal</button></div></div><div class="slot" id="r-ssh"></div></div>
+</div></div>`;
+function swCard(){const run=W?.watcher?.running;return`<div class="list"><div><i class="dot ${run?'live':'off'}"></i><div><div class="n">${run?'Watching':'Stopped'}</div><div class="m">${run?(W.live||[]).length+' live streams':'No giveaway pushes come in'}${W?.browser_up?' · Chrome open':' · Chrome closed'}</div></div></div></div>${watchTools()}`}
+function sbCard(){const b=BS?.bot,ph=BS?.phone,wd=BS?.wda;return`<div class="list"><div><i class="dot ${b?.running?(b.paused?'warn':'live'):'off'}"></i><div><div class="n">Bot ${b?.running?(b.paused?'paused':'running'):'stopped'}</div><div class="m">${b?.since?'since '+hm(new Date(b.since)):b?.lastExit?'last exit '+hm(new Date(b.lastExit.at)):''}</div></div></div><div><i class="dot ${ph?.reachable?(ph.locked?'warn':''):'bad'}"></i><div><div class="n">iPhone ${ph?.reachable?(ph.locked?'locked':'reachable'):'not reachable'}</div><div class="m">${ph?.reachable?'via '+esc(ph.via):'Check RoamRun, Wi-Fi and Tailscale on the phone'}</div></div></div><div><i class="dot ${wd?.signingProblem?'warn':wd?.running?'':'off'}"></i><div><div class="n">WebDriverAgent ${wd?.signingProblem?'signature problem':wd?.running?'running':'idle'}</div>${wd?.signingProblem?`<div class="m">${esc(String(wd.signingProblem).slice(0,140))}</div>`:''}</div></div></div><div class="frow">${b?.running?`<button class="btn sm" data-act="${b.paused?'bot-resume':'bot-pause'}">${b.paused?I.play+'Resume':I.pause+'Pause'}</button><button class="btn sm stop" data-act="bot-stop">${I.stop}Stop</button>`:`<button class="btn sm go" data-act="bot-start">${I.play}Start bot</button>`}<button class="btn sm" data-act="renew">${I.refresh}Renew WDA</button></div>`}
+function pcCard(){if(!WAKE?.configured)return'';return`<div class="card"><div class="h">PC <span class="tag">${WAKE.up?'awake':'asleep'}</span></div><p class="hint">Wakes the Windows PC, starts Chrome, the watcher and the bot panel there, and opens the control panel on its screen.</p><div class="frow"><button class="btn sm go" data-act="pc-go">${I.play}Start PC</button><button class="btn sm" data-act="wake">Wake only</button><a class="btn sm" href="${esc(W?.peer?.url||'')}/control" target="_blank" rel="noopener">Open PC panel</a></div></div>`}
+function selRows(){const live=SEL?.live||{};return Object.keys(SEL_LABELS).filter(k=>k in live).map(k=>`<div class="selr"><label class="fl">${SEL_LABELS[k]}<input type="text" id="sel_${k}" spellcheck="false" value="${esc(live[k]||'')}"></label><button class="btn sm" data-act="sel-try" data-k="${k}">Try</button><button class="btn sm go" data-act="sel-save" data-k="${k}">Save</button><div class="m selm" id="m_${k}"></div></div>`).join('')}
+function phoneBlock(){const p=PHONE;if(!p)return'<div class="m">Loading…</div>';if(!p.tailscale)return`<p class="hint">Both devices need Tailscale (free, works over mobile data).</p>${cmd('https://tailscale.com/download')}`;
+  return`<div class="frow" style="align-items:flex-start;gap:16px"><div class="qr"><img src="/api/phone-qr.svg" alt="QR code"></div><div class="grow"><p class="hint">Scan it, or open:</p>${cmd(p.url.replace(/\/$/,'')+'/control')}${p.password?`<p class="hint" style="margin-top:10px">Password <b>${esc(p.password)}</b></p>`:''}${p.bound_all?'':`<p class="hint" style="margin-top:10px">Only this computer can open the panel right now.</p><button class="btn sm" data-act="phone-allow">Allow my phone</button>`}</div></div>`}
+function sshBlock(){const s=SSH;if(!s)return'<div class="m">Loading…</div>';const mode=U.ssh||'shortcut';let warn='';
+  if(s.ssh_server&&!s.ssh_server.listening)warn+=`<div class="alert bad" style="margin-bottom:10px"><span class="ai">${I.warn}</span><span><b>No SSH server running here.</b> ${esc(s.ssh_server.summary||'')}</span></div>`;
+  if(s.user_warning)warn+=`<div class="alert bad" style="margin-bottom:10px"><span class="ai">${I.warn}</span><span>${esc(s.user_warning)}</span></div>`;
+  const W2={start:'begin watching',stop:'stop watching',status:'is it running?'};
+  const f=(k,v,n)=>`<div class="sshf"><div class="m"><b>${esc(k)}</b>${n?' · '+esc(n):''}</div>${cmd(v)}</div>`;
+  if(mode==='terminal')return warn+Object.entries(s.commands||{}).map(([k,v])=>f(k,v,W2[k])).join('');
+  return warn+`<p class="hint">In Shortcuts add <b>Run Script Over SSH</b> and fill these in. One shortcut per button. Host ${esc(s.host)} (${esc(s.via)}).</p>${f('host',String(s.host))}${f('port',String(s.port))}${f('user',String(s.user))}${Object.entries(s.scripts||{}).map(([k,v])=>f(k,v,W2[k])).join('')}`}
+async function loadSettings(){
+  const [c,sel,ph,ssh,wk]=await Promise.all([api('/api/config').catch(()=>null),api('/api/selectors').catch(()=>null),api('/api/phone-info').catch(()=>null),api('/api/ssh-info').catch(()=>null),api('/api/wake').catch(()=>null)]);
+  CFG=c;SEL=sel;PHONE=ph;SSH=ssh;WAKE=wk;if(U.sub!=='settings')return;
+  if(c){$('#cfgPoll').value=c.poll_seconds??2;$('#cfgConfirm').value=c.confirm_polls??2;$('#cfgNotifier').value=c.notifier||'bark';const bark=(c.notifier||'bark')==='bark';const set=bark?c.bark_key_set:c.ntfy_topic_set;$('#notifTag').innerHTML=set?`<span class="pill green">saved ${esc(bark?c.bark_key_hint:c.ntfy_topic_hint)}</span>`:'<span class="pill red">not set</span>'}
+  put('r-sel',selRows());put('r-phone',phoneBlock());put('r-ssh',sshBlock());put('r-spc',pcCard());
+}
+async function loadInvDetails(){try{const c=await api('/api/config');for(const[id,k]of INV_FIELDS){const e=$('#'+id);if(e)e.value=c[k]??(k==='invoice_buyer_country'?'Netherlands':k==='invoice_currency'?'AUTO':'')}}catch{}loadSig()}
 
 /* ---------- render ---------- */
 const root=$('#app');
-function render(){
-  const keepScroll=scrollY;
-  root.className='frame'+(lost?' lost':'')+(firstPaint?'':' quiet');
-  root.innerHTML=`<div class="p">${V.top()}${lost?`<div class="lostbar"><span class="spin">${I.spin}</span><span><b>Connection lost.</b> Showing data from ${lastOk?hms(new Date(lastOk)):'–'} · retrying…</span></div>`:''}${V.alerts()}${V.nav()}<div class="page">${V[U.sub]()}</div></div>`;
-  ind();tick();scrollTo(0,keepScroll);
-  const h=$('.hero.anim-combo:not(.settled)');if(h)celebrated=h.dataset.hero;
-  firstPaint=false;
-  setTimeout(()=>root.classList.add('quiet'),1500);
+const parts={};
+function put(id,html){const el=document.getElementById(id);if(!el||parts[id]===html)return false;parts[id]=html;el.innerHTML=html;return true}
+const PAGES={
+ live:`<div class="cols sideR"><div class="p"><div class="slot" id="r-hero"></div><div class="slot" id="r-tl"></div><div class="slot" id="r-log"></div></div><div class="p"><div class="slot" id="r-stats"></div><div class="slot" id="r-streams"></div><div class="card"><div class="h">Watcher</div><div class="slot" id="r-wtools"></div><div class="frow" style="margin-top:10px"><div class="grow"><input type="text" id="openLink" placeholder="Paste a Whatnot link to open" spellcheck="false"></div><button class="btn sm" data-act="open-link">Open</button></div></div><div class="slot" id="r-wins"></div><div class="slot" id="r-recent"></div></div></div>`,
+ invoices:PAGE_INV,accounts:PAGE_ACC,settings:PAGE_SET};
+const LOAD={invoices:()=>{loadOrders();loadInvDetails();put('r-hist',histRows())},accounts:loadAcc,settings:loadSettings,live:()=>{loadStreamers();if(U.logOpen)loadLog()}};
+function shell(){root.innerHTML=`<div class="p"><div class="slot" id="r-top"></div><div class="slot" id="r-lost"></div><div class="slot" id="r-alerts"></div>${V.nav()}<div class="page" id="r-page"></div></div>`}
+function goTab(k,first){
+  if(!PAGES[k])k='live';U.sub=k;U.accEdit=null;if(!first)history.replaceState(null,'','#'+k);
+  document.querySelectorAll('.pnav button').forEach(b=>b.classList.toggle('on',b.dataset.sub===k));ind(first);
+  for(const id in parts)if(!/^r-(top|lost|alerts)$/.test(id))delete parts[id];
+  const pg=$('#r-page');pg.innerHTML=PAGES[k];pg.classList.remove('in');if(!first){void pg.offsetWidth;pg.classList.add('in')}
+  LOAD[k]&&LOAD[k]();paint();
 }
-const ind=()=>{const n=$('.pnav'),b=n&&n.querySelector('.on'),i=n&&n.querySelector('.ind');if(b&&i){i.style.width=b.offsetWidth+'px';i.style.transform=`translateX(${b.offsetLeft}px)`}};
+function paint(){
+  put('r-top',V.top());
+  put('r-lost',lost?`<div class="lostbar"><span class="spin">${I.spin}</span><span><b>Connection lost.</b> Showing data from ${lastOk?hms(new Date(lastOk)):'–'} · retrying…</span></div>`:'');
+  put('r-alerts',V.alerts());root.classList.toggle('lost',lost);
+  if(U.sub==='live'){const G=model();put('r-hero',hero());
+    if(!document.querySelector('#r-tl .ga.ex:hover')&&put('r-tl',timeline(G)))G.forEach(g=>seenRows.add(g.key));
+    put('r-stats',stats(G));put('r-streams',streams(G));put('r-wtools',watchTools());put('r-wins',winsCard());put('r-recent',recentCard());
+    const lb=$('#logbox'),near=!lb||lb.scrollTop+lb.clientHeight>=lb.scrollHeight-40,top=lb&&lb.scrollTop;
+    if(put('r-log',logCard())){const nb=$('#logbox');if(nb)nb.scrollTop=near?nb.scrollHeight:top}}
+  if(U.sub==='settings'){put('r-sw',swCard());put('r-sb',sbCard());put('r-spc',pcCard())}
+  tick();
+}
+function ind(instant){const n=$('.pnav'),b=n&&n.querySelector('.on'),i=n&&n.querySelector('.ind');if(!b||!i)return;if(instant)i.style.transition='none';i.style.width=b.offsetWidth+'px';i.style.transform=`translateX(${b.offsetLeft}px)`;if(instant){void i.offsetWidth;i.style.transition=''}}
 function tick(){
   const now=Date.now();
-  document.querySelectorAll('[data-left]').forEach(e=>e.textContent=mmss((+e.dataset.left+300000-now)/1000));
+  document.querySelectorAll('[data-left]').forEach(e=>{const v=mmss((+e.dataset.left+300000-now)/1000);if(e.textContent!==v)e.textContent=v});
   document.querySelectorAll('[data-ago]').forEach(e=>e.textContent=lastOk?Math.round((now-lastOk)/1000)+'s':'–');
   document.querySelectorAll('[data-ring]').forEach(r=>{if(r.dataset.done==='1')return;const el=(now-+r.dataset.start)/1000;
     r.style.setProperty('--a',Math.min(100,el/MED*100));r.style.setProperty('--b',el>MED?Math.min(100,(el-MED)/(45-MED)*100):0);r.classList.toggle('over',el>MED);
@@ -446,40 +583,81 @@ async function poll(){
     const [w,b]=await Promise.all([api('/api/feed'),api('/api/bot/feed').catch(()=>null)]);
     W=w;B=b;lastOk=Date.now();lost=false;
     const wn=(B?.wins||[]).length;
-    if(winsSeen!==null&&wn>winsSeen){const x=B.wins[0];$('#app').classList.add('won');setTimeout(()=>$('#app').classList.remove('won'),1900);toast(`WIN · ${x.seller||''} · ${x.prize||''}`,1);document.title='(1) WIN · Giveaway Control';setTimeout(()=>document.title='Giveaway Control',15000)}
+    if(winsSeen!==null&&wn>winsSeen){const x=B.wins[0];root.classList.add('won');setTimeout(()=>root.classList.remove('won'),1900);toast(`WIN · ${x.seller||''} · ${x.prize||''}`,1);document.title='WIN · Giveaway Control';setTimeout(()=>document.title='Giveaway Control',15000)}
     winsSeen=wn;
   }catch(e){if(Date.now()-lastOk>6000)lost=true}
-  const sig=JSON.stringify([W,B,BS&&{p:BS.phone,w:BS.wda&&BS.wda.signingProblem},lost]);
-  if(sig!==poll.sig&&!document.querySelector('.ga.ex .gx:hover')){poll.sig=sig;render()}
+  paint();
 }
-async function pollStatus(){try{BS=await api('/api/bot/status')}catch{BS=null}poll.sig=null}
-poll();pollStatus();setInterval(poll,2000);setInterval(pollStatus,10000);
+async function pollStatus(){try{BS=await api('/api/bot/status')}catch{BS=null}paint()}
+async function loadLog(){try{WLOG=(await api('/api/log?lines=200')).lines||[]}catch{}paint()}
+async function loadStreamers(){try{STREAMERS=(await api('/api/streamers')).streamers||[]}catch{}paint()}
+setInterval(poll,2000);setInterval(pollStatus,5000);
+setInterval(()=>{if(U.sub==='live'){loadStreamers();if(U.logOpen&&U.logSrc!=='bot')loadLog()}if(U.sub==='invoices')loadOrders();if(U.sub==='accounts')loadAcc()},5000);
 
 /* ---------- actions ---------- */
+const say=(j,d)=>toast(String(j?.message||j?.result||d||'Done').slice(0,110));
+const val=id=>($('#'+id)?.value||'').trim();
 const ACT={
- 'bot-start':()=>post('/api/bot/start').then(()=>toast('Bot started')),
- 'bot-stop':()=>post('/api/bot/stop').then(()=>toast('Bot stopped')),
+ 'bot-start':()=>post('/api/bot/start').then(j=>say(j,'Bot started')),
+ 'bot-stop':()=>post('/api/bot/stop').then(j=>say(j,'Bot stopped')),
  'bot-pause':()=>post('/api/bot/pause').then(()=>toast('Pausing after this giveaway · the phone is yours')),
  'bot-resume':()=>post('/api/bot/resume').then(()=>toast('Resumed')),
- 'renew':()=>post('/api/bot/renew').then(r=>toast(String(r.result||'Renewing WDA…').slice(0,90))),
- 'watcher-start':()=>post('/api/start',{force:false}).then(r=>toast(String(r.message||'Watcher started').slice(0,90))),
- 'browser-start':()=>post('/api/browser/start').then(r=>toast(String(r.message||'Chrome started').slice(0,90))),
- 'retry':()=>pollStatus().then(()=>{render();toast('Checked again')}),
+ 'renew':()=>post('/api/bot/renew').then(j=>say(j,'Renewing WDA…')),
+ 'watcher-start':()=>post('/api/start').then(j=>say(j,'Watcher started')),
+ 'watcher-stop':()=>post('/api/stop').then(j=>say(j,'Watcher stopped')),
+ 'browser-start':()=>post('/api/browser/start').then(j=>say(j,'Chrome started')),
+ 'close-tabs':()=>confirm('Close all Whatnot tabs? Chrome and the watcher keep running.')&&post('/api/close-tabs').then(j=>say(j,'Tabs closed')),
+ 'open-link':()=>{const u=val('openLink');if(!u)return;return post('/api/open-link',{url:u}).then(j=>{say(j,'Opened');$('#openLink').value=''})},
+ 'open-streamer':(e)=>post('/api/streamers/open',{username:e.dataset.u}).then(j=>say(j,'Opened')),
+ 'recent-more':()=>{U.recentAll=!U.recentAll},
+ 'log-toggle':()=>{U.logOpen=!U.logOpen;if(U.logOpen)loadLog()},
+ 'retry':()=>pollStatus().then(()=>toast('Checked again')),
+ 'inv-track':()=>{const t=val('invTrack');if(!t)return toast('Paste a tracking number first','bad');open('/invoice?tracking='+encodeURIComponent(t),'_blank')},
+ 'inv-range':()=>{const a=+val('invFrom'),b=+val('invTo');if(a<1||b<1)return toast('Give both ends of the range','bad');if(Math.abs(b-a)+1>60)return toast('60 orders at a time is the limit','bad');toast('Reading '+(Math.abs(b-a)+1)+' orders, this takes a moment');open(`/invoices?start=${a}&end=${b}`,'_blank')},
+ 'inv-hist':async()=>{HIST=[];put('r-hist','<div class="m">Reading your purchase history…</div>');try{const d=await api('/api/purchases');HIST=d.detail?{error:d.detail}:(d.purchases||[])}catch(e){HIST={error:'Could not read it.'}}put('r-hist',histRows())},
+ 'inv-save':()=>{const b={};for(const[id,k]of INV_FIELDS)b[k]=$('#'+id).value;b.invoice_giveaway_value=parseFloat(b.invoice_giveaway_value||'0')||0;b.invoice_buyer_country=b.invoice_buyer_country||'Netherlands';return post('/api/config',b).then(()=>toast('Invoice details saved'))},
+ 'sig-pick':()=>$('#sigFile').click(),
+ 'sig-remove':()=>post('/api/signature',{},'DELETE').then(()=>{toast('Signature removed');loadSig()}),
+ 'acc-name':(e)=>{U.accEdit=+e.dataset.i;parts['r-acc']=null;put('r-acc',accRows());$('#accEditIn')?.focus()},
+ 'acc-name-cancel':()=>{U.accEdit=null;put('r-acc',accRows())},
+ 'acc-name-save':(e)=>post('/api/accounts/username',{index:+e.dataset.i,username:val('accEditIn')}).then(j=>{say(j,'Saved');U.accEdit=null;return loadAcc()}),
+ 'acc-switch':(e)=>{const a=ACC.accounts[+e.dataset.i];if(!confirm(`Switch to ${a.label}? Chrome and the watcher stop and restart on ${a.label}.`))return;toast('Switching to '+a.label+'…');return post('/api/accounts/switch',{index:+e.dataset.i}).then(j=>{say(j,'Switched');return loadAcc()})},
+ 'acc-add':()=>{const label=val('accLabel'),username=val('accUser');if(!label)return toast('Give the account a label, e.g. NL2','bad');return post('/api/accounts/add',{label,username}).then(j=>{say(j,'Added');$('#accLabel').value='';$('#accUser').value='';return loadAcc()})},
+ 'timing-save':()=>post('/api/config',{poll_seconds:+val('cfgPoll'),confirm_polls:+val('cfgConfirm')}).then(j=>toast(j.restart_needed?'Saved · restart the watcher to apply':'Saved')),
+ 'notif-save':()=>{const n=$('#cfgNotifier').value,k=val('cfgKey'),p={notifier:n};if(k)p[n==='bark'?'bark_key':'ntfy_topic']=k;return post('/api/config',p).then(()=>{toast('Saved');$('#cfgKey').value='';loadSettings()})},
+ 'notif-test':()=>post('/api/test-notification').then(j=>say(j,'Sent')),
+ 'sel-try':async(e)=>{const k=e.dataset.k,m=$('#m_'+k);m.textContent='Checking…';m.className='m selm';try{const j=await post('/api/selectors/preview',{section:'live',name:k,pattern:$('#sel_'+k).value});const hits=j.results.filter(x=>x.match);m.className='m selm '+(hits.length?'hit':'');m.textContent=hits.length?hits.map(h=>'✓ '+h.match).join('   '):`No match on any of your ${j.results.length} tab(s)`}catch(err){m.textContent=err.message}},
+ 'sel-save':(e)=>post('/api/selectors',{section:'live',name:e.dataset.k,pattern:$('#sel_'+e.dataset.k).value}).then(j=>say(j,'Saved')),
+ 'page-text':async()=>{const j=await api('/api/page-text');const b=$('#pageText');b.hidden=false;b.textContent=j.url+'\n\n'+j.text},
+ 'phone-allow':()=>confirm('Let your other devices open this panel?')&&post('/api/phone-access',{allow:true}).then(j=>{say(j,'Allowed');loadSettings()}),
+ 'copy':(e)=>{const v=e.dataset.v;if(window.isSecureContext&&navigator.clipboard)return navigator.clipboard.writeText(v).then(()=>toast('Copied'));const c=e.parentNode.querySelector('code');const r=document.createRange();r.selectNodeContents(c);const s=getSelection();s.removeAllRanges();s.addRange(r);toast('Selected · now copy it')},
+ 'pc-go':()=>{toast('Starting the PC…');return post('/api/pc/go').then(j=>say(j,'PC started'))},
+ 'wake':()=>post('/api/wake').then(j=>say(j,'Waking the PC')),
 };
 document.addEventListener('click',e=>{
-  const a=e.target.closest('[data-act]');if(a){a.disabled=true;(ACT[a.dataset.act]||(()=>Promise.resolve()))().catch(err=>toast('Failed: '+err.message)).finally(()=>{a.disabled=false;poll();pollStatus()});return}
-  const ac=e.target.closest('[data-acc]');if(ac){U.al=!U.al;ac.closest('.acc').classList.toggle('open',U.al);return}
-  const s=e.target.closest('[data-sub]');if(s){U.sub=s.dataset.sub;render();const pg=$('.page');pg.classList.add('in');return}
-  const g=e.target.closest('[data-g]');if(g){U.group=g.dataset.g==='1';render();return}
-  const f=e.target.closest('[data-filter]');if(f){U.filter=f.dataset.filter;render();return}
-  if(e.target.closest('[data-more]')){U.more=!U.more;render();return}
-  const x=e.target.closest('[data-x]');if(x&&!e.target.closest('a,button')){const k=x.dataset.x;U.open.has(k)?U.open.delete(k):U.open.add(k);x.classList.toggle('ex');return}
+  const a=e.target.closest('[data-act]');if(a){e.preventDefault();a.disabled=true;let p;try{p=(ACT[a.dataset.act]||(()=>{}))(a)}catch(err){p=Promise.reject(err)}Promise.resolve(p).catch(err=>toast('Failed: '+err.message,'bad')).finally(()=>{a.disabled=false;paint();if(/^(bot|renew)/.test(a.dataset.act))pollStatus();else if(/^(watcher|browser|close)/.test(a.dataset.act))poll()});return}
+  const ac=e.target.closest('[data-acc]');if(ac){U.al=!U.al;ac.closest('.acc').classList.toggle('open',U.al);parts['r-alerts']=V.alerts();return}
+  const s=e.target.closest('[data-sub]');if(s){if(s.dataset.sub!==U.sub)goTab(s.dataset.sub);return}
+  const g=e.target.closest('[data-g]');if(g){U.group=g.dataset.g==='1';paint();return}
+  const f=e.target.closest('[data-filter]');if(f){U.filter=f.dataset.filter;paint();return}
+  const lg=e.target.closest('[data-log]');if(lg){U.logSrc=lg.dataset.log;if(U.logSrc==='watcher')loadLog();paint();return}
+  const sh=e.target.closest('[data-ssh]');if(sh){U.ssh=sh.dataset.ssh;sh.parentNode.querySelectorAll('button').forEach(b=>b.classList.toggle('on',b===sh));put('r-ssh',sshBlock());return}
+  if(e.target.closest('[data-more]')){U.more=!U.more;paint();return}
+  const x=e.target.closest('[data-x]');if(x&&!e.target.closest('a,button')){const k=x.dataset.x;U.open.has(k)?U.open.delete(k):U.open.add(k);x.classList.toggle('ex');parts['r-tl']=timeline(model());return}
 });
-document.addEventListener('keydown',e=>{if(e.metaKey||e.ctrlKey||e.altKey||e.target.closest('input,textarea'))return;
+document.addEventListener('change',e=>{if(e.target.id==='sigFile'){const f=e.target.files[0];if(!f)return;const r=new FileReader();r.onload=()=>post('/api/signature',{data:r.result}).then(()=>{toast('Signature uploaded');loadSig()}).catch(err=>toast('Failed: '+err.message,'bad'));r.readAsDataURL(f);e.target.value=''}});
+document.addEventListener('keydown',e=>{
+  if(e.key==='Enter'&&e.target.id==='openLink'){ACT['open-link']();return}
+  if(e.key==='Enter'&&e.target.id==='invTrack'){ACT['inv-track']();return}
+  if(e.key==='Enter'&&e.target.id==='accEditIn'){$('[data-act=acc-name-save]')?.click();return}
+  if(e.key==='Escape'&&e.target.id==='accEditIn'){ACT['acc-name-cancel']();return}
+  if(e.metaKey||e.ctrlKey||e.altKey||e.target.closest('input,textarea,select'))return;
   if(e.key===' '){e.preventDefault();if(B?.running)(B.paused?ACT['bot-resume']:ACT['bot-pause'])().then(poll)}
   else if(e.key==='s'||e.key==='S'){(B?.running?ACT['bot-stop']:ACT['bot-start'])().then(poll)}
-  else if('1234'.includes(e.key)&&e.key.length===1){U.sub=['live','invoices','accounts','settings'][+e.key-1];render()}});
-addEventListener('resize',ind);
+  else if('1234'.includes(e.key)&&e.key.length===1)goTab(['live','invoices','accounts','settings'][+e.key-1]);
+});
+addEventListener('resize',()=>ind(true));
+shell();goTab((location.hash||'#live').slice(1),true);poll();pollStatus();
 }
 
 </script></body></html>
