@@ -757,7 +757,7 @@ def _pc_open_desktop(panel: str, steps: list) -> None:
     try:
         steps += _remote(panel, "/api/desktop/open", {}, timeout=20).get("steps", [])
     except Exception:
-        steps.append("panels not opened")
+        steps.append("control panel not opened")
 
 
 def _start_companion(cfg: dict) -> str:
@@ -785,16 +785,14 @@ def _start_companion(cfg: dict) -> str:
 @app.post("/api/desktop/open")
 def api_desktop_open():
     """On the machine this panel runs on: start the bot panel if configured,
-    then open both panels as windows on its screen."""
+    then open the combined control panel (bot + watcher) on its screen."""
     cfg = load_config()
     steps = []
     companion = _start_companion(cfg)
     if companion:
         steps.append(companion)
-    open_panel(f"http://127.0.0.1:{PANEL_PORT}")
-    if companion and "not" not in companion:
-        open_panel(f"http://127.0.0.1:{int(cfg.get('companion_port') or 3100)}")
-    steps.append("panels opened")
+    open_panel(f"http://127.0.0.1:{PANEL_PORT}/control")
+    steps.append("control panel opened")
     return {"steps": steps}
 
 
