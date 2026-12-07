@@ -287,6 +287,42 @@ def _peer_wda(peer: str, what: str) -> None:
         pass
 
 
+# When the bot runs here (Windows) but the iPhone stopped answering —
+# WebDriverAgent died, the phone rebooted, the Mac restarted it badly — nobody
+# presses Start again, so the bot just sits there. Keep asking the Mac to start
+# WebDriverAgent while that lasts. The Mac ignores a start while one is running.
+WDA_WATCH_SECONDS = 30
+WDA_ASK_EVERY = 120
+
+
+def _wda_watchdog() -> None:
+    last_ask, asks = 0.0, 0
+    while True:
+        time.sleep(WDA_WATCH_SECONDS)
+        try:
+            if not (peer := _peer_url()):
+                continue
+            port = int(load_config().get("companion_port") or 3100)
+            import urllib.request
+            with urllib.request.urlopen(f"http://127.0.0.1:{port}/api/status", timeout=20) as r:
+                st = json.loads(r.read())
+            running = (st.get("bot") or {}).get("running")
+            reachable = (st.get("phone") or {}).get("reachable")
+            if not (running and not reachable):
+                asks = 0
+            elif time.time() - last_ask > WDA_ASK_EVERY:
+                # Third ask in a row (about 6 minutes unreachable): WebDriverAgent
+                # "runs" on the Mac but is stuck, so restart it instead.
+                last_ask, asks = time.time(), asks + 1
+                _peer_wda(peer, "restart" if asks % 3 == 0 else "start")
+        except Exception:
+            pass
+
+
+if sys.platform == "win32":
+    threading.Thread(target=_wda_watchdog, daemon=True, name="wda-watchdog").start()
+
+
 def _bot_call(port: int, path: str, method: str, body: bytes | None):
     import urllib.request
     import urllib.error
