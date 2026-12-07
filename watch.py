@@ -1288,6 +1288,43 @@ SELLER_ORIGIN_JS = r"""
     }
 """
 
+FOLLOW_JS = r"""
+() => {
+  // Whether you follow this stream's host, or null when it cannot be told.
+  // The Apollo cache only has it after a follow in this tab, and then it is
+  // the fresh value; otherwise the live-stream context holds the value from
+  // page load, found from any element inside the giveaway or shop area.
+  let seller = null, fromContext = null;
+  const start = document.querySelector('button[type=submit]') || document.querySelector('main') || document.body;
+  const fk = Object.keys(start).find(k => k.startsWith('__reactFiber'));
+  let f = fk ? start[fk] : null;
+  for (let depth = 0; f && depth < 60 && fromContext === null; depth++, f = f.return) {
+    let h = f.memoizedState, i = 0;
+    while (h && i < 40) {
+      const cur = h.memoizedState && h.memoizedState.current;
+      const u = cur && cur.livestream && cur.livestream.user;
+      if (u && typeof u.isFollowing === 'boolean') { fromContext = u.isFollowing; seller = u.username || null; break; }
+      h = h.next; i++;
+    }
+  }
+  try {
+    const d = window.__APOLLO_CLIENT__.cache.extract();
+    for (const v of Object.values(d))
+      if (v && typeof v.isFollowing === 'boolean' && seller && v.username === seller) return {following: v.isFollowing, seller, via: 'cache'};
+  } catch (e) {}
+  return {following: fromContext, seller, via: fromContext === null ? 'none' : 'context'};
+}
+"""
+
+
+def read_following(page) -> bool | None:
+    """Whether you follow this stream's host; None when it cannot be told."""
+    try:
+        return (page.evaluate(FOLLOW_JS) or {}).get("following")
+    except Exception:
+        return None
+
+
 # Only needed to tell YOUR country code apart from the country NAME Whatnot
 # writes into shippingDetails. A code that is missing here reads as unknown,
 # never as foreign — see read_seller_origin().
@@ -1840,6 +1877,14 @@ def cmd_watch(cfg: dict, sel: dict) -> None:
                 tracker = trackers.setdefault(url, TabTracker(confirm))
                 event = tracker.update(reading, signature(url, reading))
                 if event == "started":
+                    # "Not eligible" on a followers-only giveaway may only mean
+                    # this account does not follow the host yet; the bot can
+                    # "Follow Host & Enter", so tell announce_giveaway.
+                    # (Read whenever it says not eligible: right after attach
+                    # the socket may not have told us it is followers-only.)
+                    if (reading.get("eligible") is False
+                            and (reading.get("ws_giveaway") or {}).get("onlyFollowers") is not False):
+                        reading["following"] = read_following(page)
                     outcome = announce_giveaway(notifier, url, reading,
                                                 state["recent_giveaways"],
                                                 foreign_domestic_mode,
@@ -1990,7 +2035,13 @@ def announce_giveaway(notifier, url: str, reading: dict,
     # Silence only what the page has explicitly said you cannot enter.
     # Unknown is announced: a missed giveaway costs an entry, a spare buzz
     # costs nothing.
-    if eligible is False:
+    if eligible is False and reading.get("following") is False:
+        # Followers-only and you don't follow the host yet: that is the whole
+        # reason. The bot presses "Follow Host & Enter" (packs, gift cards).
+        log(f"not eligible only because you don't follow {seller or 'the host'}, "
+            f"announcing anyway — {prize or 'giveaway'} — {url}")
+        type_label = " · ".join(x for x in (type_label, "not followed yet") if x)
+    elif eligible is False:
         log(f"not eligible, staying quiet — {prize or 'giveaway'} — {url}")
         return "not eligible"
 

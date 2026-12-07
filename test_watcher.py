@@ -334,6 +334,23 @@ class NotificationShape(unittest.TestCase):
         watch.announce_giveaway(spy, url, reading, {})
         return spy.sent
 
+    def test_not_eligible_stays_quiet(self):
+        self.assertEqual(self.announce({"present": True, "seller": "s", "prize": "€5 Whatnot Gift Card #3",
+                                        "eligible": False}), [])
+
+    def test_not_eligible_only_for_not_following_is_announced(self):
+        sent = self.announce({"present": True, "seller": "frikandeal", "prize": "€5 Whatnot Gift Card #3",
+                              "eligible": False, "following": False,
+                              "ws_giveaway": {"onlyFollowers": True}})
+        self.assertEqual(len(sent), 1)
+        self.assertIn("not followed yet", sent[0]["message"])
+        self.assertTrue(sent[0]["message"].startswith("€5 Whatnot Gift Card #3"))
+
+    def test_not_eligible_while_following_stays_quiet(self):
+        self.assertEqual(self.announce({"present": True, "seller": "s", "prize": "£5 Whatnot Gift Card #3",
+                                        "eligible": False, "following": True,
+                                        "ws_giveaway": {"onlyFollowers": True}}), [])
+
     def test_seller_is_on_the_title_line(self):
         sent = self.announce({"present": True, "seller": "danihagebeuktcg",
                               "prize": "FREE BOOSTER PACK #29", "eligible": True})
