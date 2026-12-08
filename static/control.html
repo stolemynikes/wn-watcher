@@ -285,6 +285,7 @@ input:focus,select:focus,textarea:focus{outline:none;border-color:var(--accent);
 .selm{grid-column:1/-1;font-size:12px;min-height:0}.selm.hit{color:var(--ok)}
 .qr{background:#fff;padding:9px;border-radius:12px;line-height:0}.qr img{width:132px;height:132px;display:block}
 .list .btn.sp{margin-left:auto}
+.segb button{display:inline-flex;align-items:center;gap:5px;white-space:nowrap}.card>.h{white-space:nowrap}.segb svg{width:13px;height:13px}
 .xb{flex:none;width:28px;height:28px;display:grid;place-items:center;border-radius:8px;border:1px solid transparent;background:none;color:var(--muted);cursor:pointer;opacity:.55;transition:opacity .15s,color .15s,background-color .15s,border-color .15s}.xb svg{width:15px;height:15px}.list>div:hover .xb,.xb:focus-visible{opacity:1}.xb:hover{color:var(--bad);background:rgba(255,107,107,.1);border-color:rgba(255,107,107,.3)}@media(hover:none){.xb{opacity:1}}
 .ga{grid-template-columns:minmax(120px,1fr) minmax(270px,1.3fr) 76px}
 @container (max-width:600px){.ga{grid-template-columns:minmax(0,1fr) 64px}}
@@ -363,7 +364,7 @@ function model(){
     const age=(now-g.push)/1000;
     g.left=300-age;
     const okAtt=g.attempts.find(a=>a.outcome==='entered'||a.outcome==='already');
-    const policy=g.skipReason||last&&/not following|buyers only|gift card|Only Giveaway|not your country/.test(last.reason||'');
+    const policy=g.skipReason||last&&/not following|buyers only|gift card|Only Giveaway|not your country/i.test(last.reason||'');
     g.status=g.won?'won':g.isCurrent?'entering':okAtt?(g.ended||g.left<=0?'entered':'entered-open'):policy?'skipped':last&&(g.ended||g.left<=0||g.attempts.length>=4)?'missed':last?'retrying':(g.ended||g.left<=0)?'not tried':'open';
     g.open=!g.ended&&g.left>0&&!g.skipReason;
     g.okAtt=okAtt;g.last=last;
@@ -402,7 +403,7 @@ function whyOf(g){if(g.skipReason)return`<div class="why mut">${esc(g.skipReason
 /* ---------- views ---------- */
 const V={};
 V.top=()=>{const peer=W?.peer;const ph=BS?.phone;
- return`<div class="top"><span class="name">Giveaway Control</span><div class="seg"><span class="on"><i class="dot"></i>${esc(W?.machine||'this machine')}</span>${peer?`<a href="${esc(peer.url)}/control"><i class="dot off"></i>${esc(peer.label||'other')}</a>`:''}</div><div class="chips">${lost?'<div class="chip upd"><i class="dot bad"></i>offline</div>':`<div class="chip upd"><i class="dot live"></i>updated <span data-ago>–</span> ago</div>`}<div class="chip"><i class="dot ${W?.watcher?.running?'live':'off'}"></i>Watcher ${W?.watcher?.running?(W.live||[]).length+' streams':'stopped'}</div><div class="chip"><i class="dot ${B?.running?(B.paused?'warn':'live'):'off'}"></i>Bot ${B?.running?(B.paused?'paused':'running'):'stopped'}</div><div class="chip"><i class="dot ${ph?.reachable?(ph.locked?'warn':''):'bad'}"></i>iPhone${ph?.reachable?(ph.locked?' locked':''):' offline'}</div></div></div>`};
+ return`<div class="top"><span class="name">Giveaway Control</span><div class="seg"><span class="on"><i class="dot"></i>${esc(W?.machine||'this machine')}</span>${peer?`<a href="${esc(peer.url)}/control"><i class="dot off"></i>${esc(peer.label||'other')}</a>`:''}</div><div class="chips">${lost?'<div class="chip upd"><i class="dot bad"></i>offline</div>':`<div class="chip upd"><i class="dot live"></i>updated <span data-ago>–</span> ago</div>`}<div class="chip"><i class="dot ${W?.watcher?.running?'live':'off'}"></i>Watcher ${W?.watcher?.running?(W.live||[]).length+' streams':'stopped'}</div><div class="chip"><i class="dot ${B?.running?(B.paused?'warn':'live'):'off'}"></i>Bot ${B?.running?(B.paused?'paused':'running'):'stopped'}${B?.giftOnly?' · gift cards only':''}</div><div class="chip"><i class="dot ${ph?.reachable?(ph.locked?'warn':''):'bad'}"></i>iPhone${ph?.reachable?(ph.locked?' locked':''):' offline'}</div></div></div>`};
 function alerts(){
   const A=[];
   if(W&&!W.watcher?.running)A.push(['warn','warn','Watcher stopped','No giveaway pushes come in.','Start watcher','watcher-start']);
@@ -431,6 +432,7 @@ function hero(){
 }
 let MED=14.2;
 function celebCls(ok,key){if(!ok)return'';if(celebKey!==key){celebKey=key;celebAt=Date.now()}return Date.now()-celebAt<3000?'anim-combo':'anim-combo settled'}
+function modeCard(){const g=!!B?.giftOnly;return`<div class="card"><div class="h">Bot joins <div class="segb"><button class="${g?'':'on'}" data-act="mode-all">All</button><button class="${g?'on':''}" data-act="mode-gift">${I.gift}Gift cards only</button></div></div>${g?'<p class="hint" style="margin:0">Only Whatnot gift card giveaways are joined. Others are passed over and show as skipped. Applies straight away, also while the bot runs.</p>':''}</div>`}
 function stats(G){
   const att=B?.attempts||[];const ent=att.filter(a=>a.outcome==='entered');
   const tried=G.filter(g=>g.attempts.length&&g.status!=='skipped'&&g.status!=='entering'&&g.status!=='retrying');
@@ -556,7 +558,7 @@ const root=$('#app');
 const parts={};
 function put(id,html){const el=document.getElementById(id);if(!el||parts[id]===html)return false;parts[id]=html;el.innerHTML=html;return true}
 const PAGES={
- live:`<div class="cols sideR"><div class="p"><div class="slot" id="r-hero"></div><div class="slot" id="r-tl"></div><div class="slot" id="r-log"></div></div><div class="p"><div class="slot" id="r-stats"></div><div class="slot" id="r-streams"></div><div class="card"><div class="h">Watcher</div><div class="slot" id="r-wtools"></div><div class="frow" style="margin-top:10px"><div class="grow"><input type="text" id="openLink" placeholder="Paste a Whatnot link to open" spellcheck="false"></div><button class="btn sm" data-act="open-link">Open</button></div></div><div class="slot" id="r-wins"></div><div class="slot" id="r-recent"></div></div></div>`,
+ live:`<div class="cols sideR"><div class="p"><div class="slot" id="r-hero"></div><div class="slot" id="r-tl"></div><div class="slot" id="r-log"></div></div><div class="p"><div class="slot" id="r-mode"></div><div class="slot" id="r-stats"></div><div class="slot" id="r-streams"></div><div class="card"><div class="h">Watcher</div><div class="slot" id="r-wtools"></div><div class="frow" style="margin-top:10px"><div class="grow"><input type="text" id="openLink" placeholder="Paste a Whatnot link to open" spellcheck="false"></div><button class="btn sm" data-act="open-link">Open</button></div></div><div class="slot" id="r-wins"></div><div class="slot" id="r-recent"></div></div></div>`,
  invoices:PAGE_INV,accounts:PAGE_ACC,settings:PAGE_SET};
 const LOAD={invoices:()=>{loadOrders();loadInvDetails();put('r-hist',histRows())},accounts:loadAcc,settings:loadSettings,live:()=>{loadStreamers();if(U.logOpen)loadLog()}};
 function shell(){root.innerHTML=`<div class="p"><div class="slot" id="r-top"></div><div class="slot" id="r-lost"></div><div class="slot" id="r-alerts"></div>${V.nav()}<div class="page" id="r-page"></div></div>`}
@@ -573,7 +575,7 @@ function paint(){
   put('r-alerts',V.alerts());root.classList.toggle('lost',lost);
   if(U.sub==='live'){const G=model();put('r-hero',hero());
     if(!document.querySelector('#r-tl .ga.ex:hover')&&put('r-tl',timeline(G)))G.forEach(g=>seenRows.add(g.key));
-    put('r-stats',stats(G));put('r-streams',streams(G));put('r-wtools',watchTools());put('r-wins',winsCard());put('r-recent',recentCard());
+    put('r-mode',modeCard());put('r-stats',stats(G));put('r-streams',streams(G));put('r-wtools',watchTools());put('r-wins',winsCard());put('r-recent',recentCard());
     const lb=$('#logbox'),near=!lb||lb.scrollTop+lb.clientHeight>=lb.scrollHeight-40,top=lb&&lb.scrollTop;
     if(put('r-log',logCard())){const nb=$('#logbox');if(nb)nb.scrollTop=near?nb.scrollHeight:top}}
   if(U.sub==='accounts'&&U.accEdit==null&&ACC)put('r-acc',accRows());
@@ -623,6 +625,8 @@ const ACT={
  'browser-start':()=>post('/api/browser/start').then(j=>say(j,'Chrome started')),
  'close-tabs':()=>confirm('Close all Whatnot tabs? Chrome and the watcher keep running.')&&post('/api/close-tabs').then(j=>say(j,'Tabs closed')),
  'close-tab':(e)=>post('/api/close-tab',{url:e.dataset.url}).then(j=>say(j,'Closed '+e.dataset.n)),
+ 'mode-gift':()=>post('/api/bot/mode',{giftOnly:true}).then(j=>{if(B)B.giftOnly=true;say(j,'Gift cards only')}),
+ 'mode-all':()=>post('/api/bot/mode',{giftOnly:false}).then(j=>{if(B)B.giftOnly=false;say(j,'All giveaways')}),
  'open-link':()=>{const u=val('openLink');if(!u)return;return post('/api/open-link',{url:u}).then(j=>{say(j,'Opened');$('#openLink').value=''})},
  'open-streamer':(e)=>post('/api/streamers/open',{username:e.dataset.u}).then(j=>say(j,'Opened')),
  'recent-more':()=>{U.recentAll=!U.recentAll},
