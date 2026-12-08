@@ -346,21 +346,30 @@ const seenRows=new Set();
 /* ---------- model ---------- */
 function model(){
   const now=Date.now(),gs=new Map(),order=[];
-  const get=(stream,num,seed)=>{const k=stream+num;if(!gs.has(k)){gs.set(k,{key:k,stream,num,attempts:[],...seed});order.push(k)}return gs.get(k)};
+  // Hosts restart their numbering (#3 twice in one show) and some prizes have no number at all:
+  // a second push for the same stream+number is a new giveaway, not the old one again.
+  const byBase=new Map();
+  const make=(base,stream,num)=>{const k=base+'@'+(byBase.get(base)||[]).length;const g={key:k,stream,num,attempts:[]};gs.set(k,g);order.push(k);byBase.set(base,[...(byBase.get(base)||[]),g]);return g};
+  const get=(stream,num,seed,at,fresh)=>{const base=stream+num,list=byBase.get(base)||[];
+    let g=fresh?(list.length&&!list[list.length-1].push?list[list.length-1]:null):[...list].reverse().find(x=>!x.push||!at||x.push<=new Date(at.getTime()+5000))||list[list.length-1];
+    // Bot-only (no push from this watcher): a later Bark message with the same number is a new giveaway.
+    if(g&&!fresh&&seed.sent&&g.attempts.length&&!g.attempts.some(a=>a.sent===seed.sent)&&at-g.push>60e3&&!g.url)g=null;
+    if(!g)g=make(base,stream,num);delete seed.sent;Object.assign(g,seed);return g};
   for(const e of (W?.events||[])){
     const sid=streamId(e.url);
-    if(e.kind==='skipped'){const g=get(sid,numOf(e.prize),{});Object.assign(g,{seller:e.seller,prize:clean(e.prize)||g.prize,push:new Date(e.at),url:e.url,skipReason:e.reason})}
-    if(e.kind==='giveaway'){const g=get(sid,numOf(e.prize),{});Object.assign(g,{seller:e.seller,prize:clean(e.prize)||g.prize,push:new Date(e.at),url:e.url,label:e.label})}
+    if(e.kind==='skipped'){const g=get(sid,numOf(e.prize),{},new Date(e.at),true);Object.assign(g,{seller:e.seller,prize:clean(e.prize)||g.prize,push:new Date(e.at),url:e.url,skipReason:e.reason})}
+    if(e.kind==='giveaway'){const g=get(sid,numOf(e.prize),{},new Date(e.at),true);Object.assign(g,{seller:e.seller,prize:clean(e.prize)||g.prize,push:new Date(e.at),url:e.url,label:e.label})}
     if(e.kind==='giveaway_ended'){const c=[...gs.values()].filter(g=>g.stream===sid&&g.push&&g.push<=new Date(e.at)&&!g.ended).pop();if(c)c.ended=new Date(e.at)}
     if(e.kind==='won'){const c=[...gs.values()].filter(g=>g.stream===sid&&g.push&&g.push<=new Date(e.at)).pop();if(c)c.won=true}
     if(e.kind==='in_draw'){const c=[...gs.values()].filter(g=>g.stream===sid&&g.push&&g.push<=new Date(e.at)).pop();if(c)c.inDraw=e.entries}
   }
-  for(const a of (B?.attempts||[])){const g=get(a.stream||'',a.giveaway||'',{});g.attempts.push(a);g.seller=g.seller||a.seller;g.prize=g.prize||clean(a.prize);if(!g.push&&a.sent)g.push=sentToDate(a.sent,new Date(a.at));if(!g.push)g.push=new Date(a.at)}
+  for(const a of (B?.attempts||[])){const sd=a.sent?sentToDate(a.sent,new Date(a.at)):new Date(a.at);const g=get(a.stream||'',a.giveaway||'',{sent:a.sent},sd,false);g.attempts.push(a);g.seller=g.seller||a.seller;g.prize=g.prize||clean(a.prize);if(!g.push&&a.sent)g.push=sentToDate(a.sent,new Date(a.at));if(!g.push)g.push=new Date(a.at)}
   for(const w of (B?.wins||[])){const g=[...gs.values()].find(g=>g.seller===w.seller&&(!w.num||g.num===w.num));if(g)g.won=true}
   const cur=B?.current;
   for(const g of gs.values()){
     const last=g.attempts[g.attempts.length-1];
-    g.isCurrent=!!(cur&&!cur.done&&cur.stream===g.stream&&(cur.giveaway||'')===g.num);
+    const sib=byBase.get(g.stream+g.num)||[];
+    g.isCurrent=!!(cur&&!cur.done&&cur.stream===g.stream&&(cur.giveaway||'')===g.num&&sib[sib.length-1]===g);
     const age=(now-g.push)/1000;
     g.left=300-age;
     const okAtt=g.attempts.find(a=>a.outcome==='entered'||a.outcome==='already');
