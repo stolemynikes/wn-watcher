@@ -343,6 +343,13 @@ class NotificationShape(unittest.TestCase):
                               "eligible": False, "following": True, "ws_giveaway": {"onlyFollowers": True}})
         self.assertEqual(len(sent), 1)
 
+    def test_buyers_only_gift_card_stays_quiet(self):
+        for following in (True, False):
+            self.assertEqual(self.announce({"present": True, "seller": "frikandeal",
+                                            "prize": "€5 Whatnot Gift Card #41", "eligible": False,
+                                            "following": following,
+                                            "ws_giveaway": {"buyerAppreciation": True}}), [])
+
     def test_not_eligible_only_for_not_following_is_announced(self):
         sent = self.announce({"present": True, "seller": "frikandeal", "prize": "€5 Whatnot Gift Card #3",
                               "eligible": False, "following": False,

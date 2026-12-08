@@ -2043,7 +2043,12 @@ def announce_giveaway(notifier, url: str, reading: dict,
     # Silence only what the page has explicitly said you cannot enter.
     # Unknown is announced: a missed giveaway costs an entry, a spare buzz
     # costs nothing.
-    if eligible is False and reading.get("following") is False:
+    if eligible is False and (reading.get("ws_giveaway") or {}).get("buyerAppreciation"):
+        # Buyers only (also seen on gift cards): needs a purchase in this
+        # stream, so neither following nor the app gets you in. Stay quiet.
+        log(f"buyers only and not eligible, staying quiet — {prize or 'giveaway'} — {url}")
+        return "not eligible"
+    elif eligible is False and reading.get("following") is False:
         # Followers-only and you don't follow the host yet: that is the whole
         # reason. The bot presses "Follow Host & Enter" (packs, gift cards).
         log(f"not eligible only because you don't follow {seller or 'the host'}, "
